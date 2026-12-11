@@ -106,6 +106,12 @@ var _foot_ground_y := 0.0
 var _l_hand_mode := "relaxed"
 var _l_hand_w := 0.0
 var _l_finger_bones: Array[Dictionary] = []
+var _l_meta_bones: Array[Dictionary] = []
+var _l_thumb_bones: Array[Dictionary] = []
+var _l_palm_c := Vector3(-0.008, 0.095, 0.034)
+var _l_grip_y := Vector3.UP
+var _l_palm_n := Vector3(-0.64, 0.04, 0.77)
+var _walk_swing_s := 0.0
 var _active_pose_id := ""
 var _parry_kick := 0.0
 var _guard_push := 0.0
@@ -468,8 +474,11 @@ func _apply_hero_fist_curl() -> void:
 		_skel.set_bone_pose_rotation(int(fc["idx"]), fc["rot"] as Quaternion)
 
 func _init_left_hand_fingers() -> void:
-	# Mirror right-hand safe MCP (*2) -> PIP -> DIP (*3) curl calibration without warping rigid left palm metacarpals (*1)
+	# Mirror right-hand safe MCP (*2) -> PIP -> DIP (*3) curl calibration without warping rigid left palm metacarpals (*1),
+	# plus adduction/flexion axes for LeftHandThumb1/2 so the thumb never splays upward in relaxed or braced palms.
 	_l_finger_bones.clear()
+	_l_meta_bones.clear()
+	_l_thumb_bones.clear()
 	if _skel == null:
 		return
 	var lh := WeaponFactory.find_bone_idx(_skel, "lefthand")
@@ -492,8 +501,15 @@ func _init_left_hand_fingers() -> void:
 	var f_dir := (pmid - pm2).normalized()
 	var palm_n := (pm3 - pmid) - f_dir * (pm3 - pmid).dot(f_dir)
 	var curl_axis_h := f_dir.cross(palm_n).normalized() if palm_n.length_squared() > 1e-6 else across
+	var palm_dir := palm_n.normalized() if palm_n.length_squared() > 1e-6 else across.cross(f_dir).normalized()
+	_l_grip_y = (pi2 - pp2).normalized()
+	_l_palm_n = palm_dir
+	_l_palm_c = (pi2 + pp2) * 0.5 + palm_dir * 0.022
 	var h_rot := _skel.get_bone_global_rest(lh).basis.orthonormalized().get_rotation_quaternion()
 	for fnm in ["lefthandindex", "lefthandmiddle", "lefthandring", "lefthandpinky"]:
+		var b1 := WeaponFactory.find_bone_idx(_skel, String(fnm) + "1")
+		if b1 >= 0:
+			_l_meta_bones.append({"idx": b1, "rest": _skel.get_bone_rest(b1).basis.orthonormalized().get_rotation_quaternion()})
 		var b2 := WeaponFactory.find_bone_idx(_skel, String(fnm) + "2")
 		var b3 := WeaponFactory.find_bone_idx(_skel, String(fnm) + "3")
 		if b2 < 0 or b3 < 0:
@@ -509,16 +525,67 @@ func _init_left_hand_fingers() -> void:
 			var loc_axis := (par_g.inverse() * (h_rot * curl_axis_h)).normalized()
 			var rloc := _skel.get_bone_rest(bi).basis.orthonormalized().get_rotation_quaternion()
 			_l_finger_bones.append({"idx": bi, "rest": rloc, "axis": loc_axis, "seg": seg_i})
+	var tb1 := WeaponFactory.find_bone_idx(_skel, "lefthandthumb1")
+	var tb2 := WeaponFactory.find_bone_idx(_skel, "lefthandthumb2")
+	var tb3 := WeaponFactory.find_bone_idx(_skel, "lefthandthumb3")
+	if tb1 >= 0 and tb2 >= 0:
+		var pt1 := h_inv * _skel.get_bone_global_rest(tb1).origin
+		var pt2 := h_inv * _skel.get_bone_global_rest(tb2).origin
+		var t1_dir := (pt2 - pt1).normalized()
+		var to_idx := (pi2 - pt1).normalized()
+		var add_h := t1_dir.cross(to_idx)
+		var flx_h := t1_dir.cross(palm_dir)
+		if add_h.length_squared() > 1e-6 and flx_h.length_squared() > 1e-6:
+			var p1_g := _skel.get_bone_global_rest(_skel.get_bone_parent(tb1)).basis.orthonormalized().get_rotation_quaternion()
+			_l_thumb_bones.append({
+				"idx": tb1,
+				"seg": 0,
+				"rest": _skel.get_bone_rest(tb1).basis.orthonormalized().get_rotation_quaternion(),
+				"add_axis": (p1_g.inverse() * (h_rot * add_h.normalized())).normalized(),
+				"flex_axis": (p1_g.inverse() * (h_rot * flx_h.normalized())).normalized(),
+			})
+		if tb3 >= 0:
+			var pt3 := h_inv * _skel.get_bone_global_rest(tb3).origin
+			var t2_dir := (pt3 - pt2).normalized()
+			var bend_t := (palm_dir * 0.72 + to_idx * 0.28).normalized()
+			var flx2_h := t2_dir.cross(bend_t)
+			if flx2_h.length_squared() > 1e-6:
+				var p2_g := _skel.get_bone_global_rest(_skel.get_bone_parent(tb2)).basis.orthonormalized().get_rotation_quaternion()
+				_l_thumb_bones.append({
+					"idx": tb2,
+					"seg": 1,
+					"rest": _skel.get_bone_rest(tb2).basis.orthonormalized().get_rotation_quaternion(),
+					"flex_axis": (p2_g.inverse() * (h_rot * flx2_h.normalized())).normalized(),
+				})
 
 func _apply_left_hand_pose() -> void:
 	if _skel == null or _l_finger_bones.is_empty() or _l_hand_w <= 0.01:
 		return
-	var degs: Array[float] = [18.0, 26.0, 22.0] # relaxed masculine curl
+	# Note: Silverblade's left-hand rest pose already has ~38 deg natural PIP/DIP curve.
+	var degs: Array[float] = [20.0, 28.0, 24.0] # relaxed loose warrior curl (fingers softly cupped inward)
+	var t_add := 32.0
+	var t_flex := 24.0
+	var t_tip := 22.0
 	match _l_hand_mode:
-		"salute": degs = [-4.0, -4.0, -2.0] # crisp joined fingers for Buddhist upright palm & blade-spine brace
-		"fist":   degs = [44.0, 62.0, 56.0] # grounded martial half-fist
-		"grip":   degs = [46.0, 68.0, 64.0] # snug reverse grip around miaodao pommel or staff shaft
+		"salute":
+			degs = [-18.0, -28.0, -22.0] # flatten pre-bent fingers into an open upright martial palm (扶腕掌)
+			t_add = 28.0
+			t_flex = 14.0
+			t_tip = 8.0
+		"fist":
+			degs = [48.0, 66.0, 58.0] # grounded martial half-fist
+			t_add = 40.0
+			t_flex = 38.0
+			t_tip = 34.0
+		"grip":
+			degs = [56.0, 78.0, 72.0] # tight wrap around miaodao pommel or staff shaft
+			t_add = 44.0
+			t_flex = 42.0
+			t_tip = 36.0
 	var w := clampf(_l_hand_w, 0.0, 1.0)
+	for mb in _l_meta_bones:
+		var mbi := int(mb["idx"])
+		_skel.set_bone_pose_rotation(mbi, _skel.get_bone_pose_rotation(mbi).slerp(mb["rest"] as Quaternion, w * 0.90))
 	for fb in _l_finger_bones:
 		var bi := int(fb["idx"])
 		var seg := mini(int(fb["seg"]), 2)
@@ -526,6 +593,42 @@ func _apply_left_hand_pose() -> void:
 		var ax: Vector3 = fb["axis"]
 		var tgt := (Quaternion(ax, deg_to_rad(degs[seg])) * rloc).normalized()
 		_skel.set_bone_pose_rotation(bi, _skel.get_bone_pose_rotation(bi).slerp(tgt, w))
+	for tb in _l_thumb_bones:
+		var bi := int(tb["idx"])
+		var rloc: Quaternion = tb["rest"]
+		var tgt := rloc
+		if int(tb["seg"]) == 0:
+			var qa := Quaternion(tb["add_axis"] as Vector3, deg_to_rad(t_add))
+			var qf := Quaternion(tb["flex_axis"] as Vector3, deg_to_rad(t_flex))
+			tgt = (qf * qa * rloc).normalized()
+		else:
+			tgt = (Quaternion(tb["flex_axis"] as Vector3, deg_to_rad(t_tip)) * rloc).normalized()
+		_skel.set_bone_pose_rotation(bi, _skel.get_bone_pose_rotation(bi).slerp(tgt, w))
+
+func _solve_left_hand_grip_ik(la: int, lfa: int, lh: int, shaft_pt: Vector3, shaft_dir: Vector3, pole_hint: Vector3, weight: float, upper_twist := -10.0, fore_twist := 6.0) -> void:
+	# Two-pass palm-crease-compensated IK so the curled left palm (not the wrist pivot ~95mm behind it) locks directly onto the shaft.
+	if _skel == null or la < 0 or lfa < 0 or lh < 0 or weight <= 0.001:
+		return
+	var w := clampf(weight, 0.0, 1.0)
+	PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, shaft_pt, pole_hint, w, upper_twist, fore_twist)
+	_aim_hand_blade(lh, _l_grip_y, shaft_dir, w)
+	for _it: int in 2:
+		var lh_b := _skel.get_bone_global_pose(lh).basis.orthonormalized()
+		var wrist_tgt := shaft_pt - lh_b * _l_palm_c
+		PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, wrist_tgt, pole_hint, w, upper_twist, fore_twist)
+		_aim_hand_blade(lh, _l_grip_y, shaft_dir, w)
+		# Roll wrist cleanly around the shaft axis so the inner palm faces away from the left elbow into the grip
+		var b_now := _skel.get_bone_global_pose(lh).basis.orthonormalized()
+		var cur_pn := (b_now * _l_palm_n)
+		var cur_pn_p := cur_pn - shaft_dir * cur_pn.dot(shaft_dir)
+		var p_el := _skel.get_bone_global_pose(lfa).origin
+		var want_pn := (shaft_pt - p_el)
+		var want_pn_p := want_pn - shaft_dir * want_pn.dot(shaft_dir)
+		if cur_pn_p.length_squared() > 1e-5 and want_pn_p.length_squared() > 1e-5:
+			var roll_q := Quaternion(cur_pn_p.normalized(), want_pn_p.normalized())
+			var par_b := _skel.get_bone_global_pose(_skel.get_bone_parent(lh)).basis.orthonormalized()
+			var tgt_q := (par_b.inverse() * (Basis(roll_q) * b_now).orthonormalized()).get_rotation_quaternion()
+			_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(tgt_q, w))
 
 func _weapon_style_key() -> String:
 	if _active_weapon == null:
@@ -777,7 +880,7 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 				PoseComposer.rotate_bone_model(_skel, hd, Vector3(3.5 - br * 0.3, -15.0, 0.0), w)
 				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.48, -0.87, 0.06), Vector3(-0.50, -0.76 + br * 0.014, 0.42), w * 0.92, 14.0, 4.0)
 				_aim_hand_blade(rh, _grip_y_r, Vector3(-0.62, -0.44 + br * 0.012, 0.65), w * 0.94)
-				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.42, -0.89, 0.08), Vector3(0.28, -0.82 - br * 0.012, 0.50), w * 0.88, -12.0, 0.0)
+				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.49, -0.86, 0.08), Vector3(0.41, -0.79 - br * 0.012, 0.46), w * 0.88, -10.0, 0.0)
 				_l_hand_mode = "relaxed"
 				_l_hand_w = w * 0.88
 			"jiedao":
@@ -791,19 +894,19 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 				PoseComposer.rotate_bone_model(_skel, hd, Vector3(3.5 - br * 0.4, -13.0, 0.0), w)
 				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.45, -0.89, 0.06), Vector3(-0.44, -0.84 + br * 0.012, 0.32), w * 0.90, 14.0, 4.0)
 				_aim_hand_blade(rh, _grip_y_r, Vector3(-0.48, -0.60 + br * 0.012, 0.64), w * 0.92)
-				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.42, -0.88, 0.14), Vector3(0.30, -0.76 - br * 0.012, 0.58), w * 0.88, -12.0, 0.0)
+				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.49, -0.86, 0.14), Vector3(0.41, -0.74 - br * 0.012, 0.52), w * 0.88, -10.0, 0.0)
 				_l_hand_mode = "fist"
 				_l_hand_w = w * 0.90
 			_:
-				# 「唐刀/单刀 · 垂刃按鞘势」: slender open-chested oblique silhouette with crisp arm separation visible from behind
+				# 「唐刀/单刀 · 垂刃按鞘势」: slender open-chested oblique silhouette with crisp arm/scabbard clearance
 				PoseComposer.rotate_bone_model(_skel, sp, Vector3(-4.0, 9.0, 0.0), w)
 				PoseComposer.rotate_bone_model(_skel, sp1, Vector3(-3.5, 6.0, 0.0), w)
 				PoseComposer.rotate_bone_model(_skel, sp2, Vector3(-5.0 + br * 1.1, 7.0, 0.0), w)
 				PoseComposer.rotate_bone_model(_skel, nk, Vector3(3.5, -10.0, 0.0), w)
 				PoseComposer.rotate_bone_model(_skel, hd, Vector3(4.5 - br * 0.4, -12.0, 0.0), w)
-				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.40, -0.91, 0.04), Vector3(-0.42, -0.86 + br * 0.015, 0.29), w * 0.88, 14.0, 4.0)
+				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.42, -0.90, 0.04), Vector3(-0.43, -0.85 + br * 0.015, 0.29), w * 0.88, 14.0, 4.0)
 				_aim_hand_blade(rh, _grip_y_r, Vector3(-0.42, -0.62 + br * 0.012, 0.66), w * 0.90)
-				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.38, -0.90, 0.10), Vector3(0.26, -0.82 - br * 0.012, 0.51), w * 0.86, -10.0, 0.0)
+				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.48, -0.87, 0.10), Vector3(0.40, -0.79 - br * 0.012, 0.48), w * 0.86, -8.0, 0.0)
 				_l_hand_mode = "relaxed"
 				_l_hand_w = w * 0.84
 		if _limp_w > 0.005:
@@ -818,6 +921,13 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(6.2 + gasp * 1.8, -2.0, -2.6), lw)
 			PoseComposer.rotate_bone_model(_skel, nk, Vector3(-4.5 - gasp * 0.8, 3.0, 3.8), lw)
 			PoseComposer.rotate_bone_model(_skel, hd, Vector3(-6.8 - gasp * 0.6, 3.5, 4.2), lw)
+
+	var raw_stride := 0.0
+	if _upright_walk_w > 0.005:
+		var lf_sw := _bi("l_foot"); var rf_sw := _bi("r_foot")
+		if lf_sw >= 0 and rf_sw >= 0:
+			raw_stride = clampf((_skel.get_bone_global_pose(rf_sw).origin.z - _skel.get_bone_global_pose(lf_sw).origin.z) / 0.42, -1.0, 1.0)
+	_walk_swing_s = lerpf(_walk_swing_s, raw_stride, 1.0 - exp(-14.0 * dt))
 
 	if _upright_walk_w > 0.005:
 		var ww := _upright_walk_w * _upright_walk_w * (3.0 - 2.0 * _upright_walk_w) * (1.0 - _poise_w * 0.85)
@@ -839,54 +949,81 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 				var h_eul := (h_rest.inverse() * h_cur).get_euler()
 				h_eul.z *= (1.0 - ww * 0.56)
 				_skel.set_bone_pose_rotation(hi_p, (h_rest * Quaternion.from_euler(h_eul)).normalized())
-			PoseComposer.rotate_bone_model(_skel, sp, Vector3(-4.2, 4.0, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, sp1, Vector3(-4.8, 3.0, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(-5.2, 3.5, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, nk, Vector3(1.8, -5.0, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, hd, Vector3(5.6, -5.5, 0.0), ww)
+			var chest_tw := -3.4 * _walk_swing_s
+			PoseComposer.rotate_bone_model(_skel, sp, Vector3(-4.2, 4.0 + chest_tw * 0.35, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, sp1, Vector3(-4.8, 3.0 + chest_tw * 0.65, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(-5.2, 3.5 + chest_tw, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, nk, Vector3(1.8, -5.0 - chest_tw * 0.45, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, hd, Vector3(5.6, -5.5 - chest_tw * 0.55, 0.0), ww)
 			var carry_w := ww * (0.64 if _is_sprinting else 0.78)
+			# Subtle stride-locked natural counter-swing with extra outward +X clearance around the left-waist scabbard (outer max x~0.343m)
+			var sw_l := _walk_swing_s * (0.26 if _is_sprinting else 0.14)
+			var sw_r := -_walk_swing_s * (0.16 if _is_sprinting else 0.09)
+			var scab_flare := maxf(0.0, -_walk_swing_s) * 0.13
 			if wstyle == "staff" and not _is_sprinting:
 				# 「行者抱月斜行杖」: two-handed diagonal temple-monk iron staff walk carriage
 				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.34, -0.82, 0.46), Vector3(-0.08, -0.34, 0.94), carry_w, 10.0, 0.0)
 				_aim_hand_blade(rh, _grip_y_r, Vector3(0.56, 0.44, 0.70), carry_w)
 				var staff_mid := _weapon_point_model(Vector3(0.0, 0.34, 0.0))
-				PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, staff_mid, Vector3(0.76, -0.60, 0.14), carry_w * 0.96, -10.0, 4.0)
+				var staff_dir := (_weapon_point_model(Vector3(0.0, 0.56, 0.0)) - staff_mid).normalized()
+				_solve_left_hand_grip_ik(la, lfa, lh, staff_mid, staff_dir, Vector3(0.76, -0.60, 0.14), carry_w * 0.98, -10.0, 4.0)
 				_l_hand_mode = "grip"
 				_l_hand_w = maxf(_l_hand_w, carry_w)
 			elif wstyle == "miaodao" and not _is_sprinting:
-				# 「苗刀顺步拖锋冷行」: wide athletic silhouette from behind — long dragon blade sweeps boldly low out-right-back
-				PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.40, -0.89, 0.08), Vector3(0.26, -0.82, 0.50), ww * 0.76, -12.0, -4.0)
+				# 「苗刀顺步拖锋冷行」: tame run_fast forearm roll before applying wide scabbard-clearing opposing swing
+				for ab_nm: String in ["l_arm", "l_fore", "l_hand"]:
+					var abi := _bi(ab_nm)
+					if abi >= 0:
+						_skel.set_bone_pose_rotation(abi, _skel.get_bone_pose_rotation(abi).slerp(_skel.get_bone_rest(abi).basis.orthonormalized().get_rotation_quaternion(), ww * 0.78))
+				PoseComposer.aim_arm(_skel, la, lfa, lh,
+					Vector3(0.49 + scab_flare * 0.65, -0.86, 0.06 + sw_l).normalized(),
+					Vector3(0.42 + scab_flare, -0.80, 0.30 + sw_l * 1.32).normalized(),
+					ww * 0.84, -10.0, -4.0)
 				if lh >= 0:
 					var lhrq_m := _skel.get_bone_rest(lh).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq_m, ww * 0.72))
+					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq_m, ww * 0.90))
 				if _is_retreating:
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.46, -0.82, 0.34), Vector3(-0.40, -0.50, 0.77), carry_w, 12.0, 2.0)
-					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.48, -0.10, 0.87), carry_w)
+					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.46, -0.82, 0.34 + sw_r * 0.5).normalized(), Vector3(-0.40, -0.50, 0.77 + sw_r * 0.6).normalized(), carry_w, 12.0, 2.0)
+					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.48, -0.10 + sw_r * 0.18, 0.87).normalized(), carry_w)
 				else:
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.48, -0.85, -0.22), Vector3(-0.50, -0.76, -0.41), carry_w, 12.0, 4.0)
-					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.56, -0.38, -0.73), carry_w)
+					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.49, -0.85, -0.18 + sw_r).normalized(), Vector3(-0.50, -0.76, -0.36 + sw_r * 1.24).normalized(), carry_w * 0.96, 12.0, 4.0)
+					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.56, -0.38 + sw_r * 0.20, -0.73 + sw_r * 0.32).normalized(), carry_w * 0.94)
 				_l_hand_mode = "relaxed"
-				_l_hand_w = maxf(_l_hand_w, ww * 0.84)
+				_l_hand_w = maxf(_l_hand_w, ww * 0.88)
 			else:
-				# Broad-shouldered masculine single-hand carry (blade scabbard guard | jiedao weighted fist | sprint sweeping rear trail)
+				# Broad-shouldered single-hand carry with restrained counter-swing and clean left-waist scabbard clearance
+				for ab_nm: String in ["l_arm", "l_fore", "l_hand"]:
+					var abi := _bi(ab_nm)
+					if abi >= 0:
+						_skel.set_bone_pose_rotation(abi, _skel.get_bone_pose_rotation(abi).slerp(_skel.get_bone_rest(abi).basis.orthonormalized().get_rotation_quaternion(), ww * (0.62 if _is_sprinting else 0.78)))
 				if _is_sprinting:
-					PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.32, -0.84, 0.28), Vector3(0.15, -0.66, 0.72), ww * 0.62, -10.0, 0.0)
+					PoseComposer.aim_arm(_skel, la, lfa, lh,
+						Vector3(0.47 + scab_flare * 0.60, -0.83, 0.16 + sw_l).normalized(),
+						Vector3(0.40 + scab_flare, -0.68, 0.50 + sw_l * 1.22).normalized(),
+						ww * 0.74, -10.0, -2.0)
 				else:
-					PoseComposer.aim_arm(_skel, la, lfa, lh, Vector3(0.35, -0.90, 0.08), Vector3(0.18, -0.80, 0.52), ww * 0.76, -12.0, -4.0)
+					PoseComposer.aim_arm(_skel, la, lfa, lh,
+						Vector3(0.49 + scab_flare * 0.65, -0.86, 0.06 + sw_l).normalized(),
+						Vector3(0.42 + scab_flare, -0.80, 0.28 + sw_l * 1.32).normalized(),
+						ww * 0.84, -10.0, -4.0)
 				if lh >= 0:
 					var lhrq := _skel.get_bone_rest(lh).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq, ww * (0.60 if _is_sprinting else 0.72)))
+					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq, ww * (0.76 if _is_sprinting else 0.90)))
 				if _is_retreating and not _is_sprinting:
 					# Locked-on retreat keeps blade point forward guarding center gate ("虚步提锋警戒")
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.34, -0.82, 0.46), Vector3(-0.14, -0.44, 0.89), carry_w, 12.0, 2.0)
-					_aim_hand_blade(rh, _grip_y_r, Vector3(0.16, 0.10, 0.98), carry_w)
+					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.36, -0.82, 0.44 + sw_r * 0.45).normalized(), Vector3(-0.16, -0.44, 0.88 + sw_r * 0.55).normalized(), carry_w, 12.0, 2.0)
+					_aim_hand_blade(rh, _grip_y_r, Vector3(0.16, 0.10 + sw_r * 0.15, 0.98).normalized(), carry_w)
 				else:
-					var rear_z := -0.32 if _is_sprinting else -0.26
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.37, -0.89, rear_z), Vector3(-0.34, -0.83, -0.46), carry_w, 12.0, 4.0)
-					var trail_d := Vector3(-0.24, -0.38, -0.89) if wstyle == "staff" else Vector3(-0.26, -0.58, -0.77)
-					_aim_hand_blade(rh, _grip_y_r, trail_d, carry_w)
+					var rear_z := (-0.28 if _is_sprinting else -0.18) + sw_r
+					var fore_z := (-0.42 if _is_sprinting else -0.34) + sw_r * 1.32
+					PoseComposer.aim_arm(_skel, ra, rfa, rh,
+						Vector3(-0.42, -0.88, rear_z).normalized(),
+						Vector3(-0.40, -0.82, fore_z).normalized(),
+						carry_w * 0.92, 12.0, 4.0)
+					var trail_d := Vector3(-0.26, -0.38 + sw_r * 0.22, -0.88 + sw_r * 0.35).normalized() if wstyle == "staff" else Vector3(-0.30, -0.58 + sw_r * 0.26, -0.76 + sw_r * 0.44).normalized()
+					_aim_hand_blade(rh, _grip_y_r, trail_d, carry_w * 0.90)
 				_l_hand_mode = "fist" if (wstyle == "jiedao" or _is_sprinting) else "relaxed"
-				_l_hand_w = maxf(_l_hand_w, ww * 0.82)
+				_l_hand_w = maxf(_l_hand_w, ww * 0.84)
 
 	if _block_poise_w > 0.005:
 		var bw := _block_poise_w * _block_poise_w * (3.0 - 2.0 * _block_poise_w)
@@ -922,18 +1059,20 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 		PoseComposer.rotate_bone_model(_skel, hd, Vector3(-4.0, 21.0 + twist_kick * 0.5, 0.0), bw)
 		match wstyle:
 			"miaodao":
-				# 「苗刀双手右斜挂格势」: wide clear shoulder silhouette, right hand upper-right, left hand locked lower-left on pommel
-				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.54 - recoil_j * 0.16, -0.40 + recoil_j * 0.14, 0.74), Vector3(-0.14 - recoil_j * 0.12, 0.28 + recoil_j * 0.18, 0.95), bw * 0.95, 8.0, -6.0)
-				_aim_hand_blade(rh, _grip_y_r, Vector3(-0.58 - recoil_j * 0.14, 0.74 + recoil_j * 0.14, 0.34), bw * 0.96)
-				var pom_b := _weapon_point_model(Vector3(0.0, -0.26, 0.0))
-				PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, pom_b, Vector3(0.90, -0.38, 0.18), bw * 0.94, -10.0, 6.0)
+				# 「苗刀双手右斜挂格势」: right hand upper-right, left palm crease locked strictly around lower hilt above pommel
+				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.50 - recoil_j * 0.14, -0.40 + recoil_j * 0.14, 0.76).normalized(), Vector3(-0.10 - recoil_j * 0.11, 0.28 + recoil_j * 0.18, 0.95).normalized(), bw * 0.96, 8.0, -6.0)
+				_aim_hand_blade(rh, _grip_y_r, Vector3(-0.56 - recoil_j * 0.14, 0.75 + recoil_j * 0.14, 0.34).normalized(), bw * 0.98)
+				var pom_b := _weapon_point_model(Vector3(0.0, -0.22, 0.0))
+				var pom_dir := (_weapon_point_model(Vector3(0.0, 0.06, 0.0)) - pom_b).normalized()
+				_solve_left_hand_grip_ik(la, lfa, lh, pom_b, pom_dir, Vector3(0.90, -0.38, 0.18), bw * 0.99, -10.0, 6.0)
 				_l_hand_mode = "grip"
 			"staff":
 				# 「少林禅杖 · 双手拦门抱月架」: twin-hand braced diagonal iron bar blocking entire center gate
 				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.34 - recoil_j * 0.16, -0.58 + recoil_j * 0.14, 0.74), Vector3(-0.08 - recoil_j * 0.14, 0.04 + recoil_j * 0.20, 0.99), bw * 0.95, 8.0, -4.0)
 				_aim_hand_blade(rh, _grip_y_r, Vector3(0.62 - recoil_j * 0.16, 0.70 + recoil_j * 0.16, 0.36), bw * 0.96)
 				var staff_hi := _weapon_point_model(Vector3(0.0, 0.44, 0.0))
-				PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, staff_hi, Vector3(0.78, -0.58, 0.18), bw * 0.94, -10.0, 6.0)
+				var staff_hdir := (_weapon_point_model(Vector3(0.0, 0.66, 0.0)) - staff_hi).normalized()
+				_solve_left_hand_grip_ik(la, lfa, lh, staff_hi, staff_hdir, Vector3(0.78, -0.58, 0.18), bw * 0.98, -10.0, 6.0)
 				_l_hand_mode = "grip"
 			"jiedao":
 				# 「重戒刀 · 左掌顶背铁门架」: wide high cross-brace with open left palm pressing against dull thick blade spine
@@ -943,13 +1082,14 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 				PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, spine_pt, Vector3(0.74, -0.62, 0.20), bw * 0.92, -10.0, 4.0)
 				_l_hand_mode = "salute"
 			_:
-				# 「单刀斜格 · 左掌扶腕」: open-elbow diagonal blade wall with left hand locked cleanly behind right wrist cuff
-				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.32 - recoil_j * 0.18, -0.54 + recoil_j * 0.14, 0.78), Vector3(-0.04 - recoil_j * 0.16, 0.12 + recoil_j * 0.22, 0.99), bw * 0.95, 8.0, -6.0)
-				_aim_hand_blade(rh, _grip_y_r, Vector3(0.72 - recoil_j * 0.20, 0.62 + recoil_j * 0.22, 0.31), bw * 0.96)
+				# 「单刀斜格 · 左掌扶腕」: bring right wrist comfortably inside left arm reach so open left palm seats flush on right inner forearm cuff
+				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.22 - recoil_j * 0.11, -0.50 + recoil_j * 0.12, 0.83).normalized(), Vector3(0.06 - recoil_j * 0.09, 0.14 + recoil_j * 0.18, 0.98).normalized(), bw * 0.95, 8.0, -6.0)
+				_aim_hand_blade(rh, _grip_y_r, Vector3(0.72 - recoil_j * 0.18, 0.62 + recoil_j * 0.20, 0.31).normalized(), bw * 0.96)
 				var p_rf := _skel.get_bone_global_pose(rfa).origin
 				var p_rh := _skel.get_bone_global_pose(rh).origin
-				var wrist_support := p_rh.lerp(p_rf, 0.26) + Vector3(0.03, -0.02, -0.06)
-				PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, wrist_support, Vector3(0.78, -0.58, 0.16), bw * 0.92, -10.0, 4.0)
+				var wrist_support := p_rh.lerp(p_rf, 0.30) + Vector3(0.025, -0.015, -0.028)
+				PoseComposer.solve_two_bone_ik(_skel, la, lfa, lh, wrist_support, Vector3(0.78, -0.58, 0.16), bw * 0.98, -8.0, 6.0)
+				_aim_hand_blade(lh, Vector3(0.0, 1.0, 0.0), Vector3(-0.30, 0.86, 0.40), bw * 0.92)
 				_l_hand_mode = "salute"
 		_l_hand_w = maxf(_l_hand_w, bw * 0.94)
 
