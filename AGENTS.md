@@ -3,11 +3,14 @@
 本项目为泉州清水祖师题材 1v1 3D 魂类 Boss 对决游戏，基于 **Godot `4.7.2-stable`（`Forward+`）** 构建。
 
 ## 1. 新电脑首次打开先检查资源
-- 本仓库采用 **GitHub（代码 + 场景 + `.tres` + `.import`/`.uid`）+ Google Drive（`assets/` 二进制素材包 `wumian-assets-v1.zip`）** 分离托管。
-- 如果 `assets/models/boss-zhang.glb`、`assets/models/hero-silverblade.glb` 或 `assets/audio/bgm_phase1.wav` 不存在，提示用户先从 Google Drive 下载 `wumian-assets-v1.zip` 解压合并到仓库根目录，然后执行一次：
-  ```bash
-  "${GODOT_BIN:-godot}" --headless --path . --import --quit
-  ```
+- 本仓库（`https://github.com/HaLoBAI/wumian.git`）采用 **GitHub（代码 + 场景 + `.tres` + `.import`/`.uid`）+ Google Drive（`assets/` 共 `173` 个二进制文件，拆分在私有目录 `wumian-godot-assets`，ID：`1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm`，共 8 个标准 `.zip`）** 分离托管。
+- 如果 `assets/models/boss-zhang.glb`、`assets/models/hero-silverblade.glb` 或 `assets/audio/bgm_phase1.wav` 不存在：
+  - 若当前 Antigravity 已连接 **Google Drive** 插件（账号 `wuyangzuqq@gmail.com`），可直接用 `gdrive readonly ls 1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm` 列出并并行 `gdrive readonly download <ID> --out ../wumian-zips/<name>` 下载全部 8 个 `.zip`，全部解压覆盖到仓库根目录（保留既有 `*.import` / `*.uid`）。
+  - 否则提示用户从 `https://drive.google.com/drive/folders/1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm` 下载全部 8 个 `.zip` 解压合并到仓库根目录。
+  - 解压后执行一次导入重建缓存：
+    ```bash
+    "${GODOT_BIN:-godot}" --headless --path . --import --quit
+    ```
 - 若改动/新增了 `assets/` 内的二进制文件，记得同步更新 Google Drive 素材包并把新生成的 `*.import` 提交到 Git。
 
 ## 2. 核心目录与模块

@@ -2,9 +2,21 @@
 
 泉州清水祖师题材 1v1 3D 魂类 Boss 对决游戏（Godot `4.7.2-stable` / `Forward+`）。
 
-> 本仓库仅托管**代码、场景、着色器、`.tres` 配置与 `*.import` / `*.uid` 元数据**（约 `1.5 MB`）；`assets/` 大体积模型、贴图与音频统一放在 Google Drive 压缩包中（`wumian-assets-v1.zip`），避免触发 GitHub 单文件 `100 MB` 上限或消耗 Git LFS 配额。
+> 本仓库仅托管**代码、场景、着色器、`.tres` 配置与 `*.import` / `*.uid` 元数据**（约 `1.7 MB`）；`assets/` 的 `173` 个二进制模型、贴图与音频统一拆分在 Google Drive 的 `8` 个独立标准 zip 中，避免触发 GitHub 单文件 `100 MB` 上限或消耗 Git LFS 配额。
 
-- **素材包下载地址（Google Drive，私有目录 `wumian-godot-assets`）**：https://drive.google.com/drive/folders/1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm
+- **素材目录（Google Drive 私有，账号 `wuyangzuqq@gmail.com`）**：https://drive.google.com/drive/folders/1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm
+- **目录 ID**：`1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm`
+
+| 文件名 | 包含内容 | 体积 | Google Drive File ID |
+| --- | --- | --- | --- |
+| `scratch_test_uivfx.zip` | `assets/ui` + `assets/vfx` | `5.5 MB` | `1wwmFs2G1xQIQijidl_vRdMhywe2sxd7O` |
+| `02-sfx.zip` | `assets/sfx` | `4.8 MB` | `1bmb_XjC-xU23tNOk4KBvpdOjpxUTy3YH` |
+| `03-audio-bgm.zip` | `assets/audio`（融合 BGM） | `19.0 MB` | `1Jd-J8gCfg2bvB1L8tSMRB3KgBzuI9XQp` |
+| `04-textures.zip` | `assets/textures` | `56.2 MB` | `1Lk5ezyJoZgrI43KQuLtPWFfgulrmF17L` |
+| `05-models-hero-env-weapons.zip` | 主角、古树、兵器与动画库 | `78.3 MB` | `18LyodKt6sINhR-bYu2OdB2uaN_aMz3B-` |
+| `06-boss-textures-misc.zip` | Boss 辅助贴图 | `37.3 MB` | `1Pr6w8NgyPEXVxSOrKpLHTLEUSjzhNO5K` |
+| `07-boss-albedo-8k.zip` | Boss 8K 漫反射贴图 | `81.8 MB` | `1hp55D1Hk8xnJ5uvusp5Q3LVXYPejXwlz` |
+| `08-boss-mesh.zip` | Boss 84k 主模型 | `119.3 MB` | `1XSH-dyvgvQs5ZG-QYUEwWLUFn_V7zRE5` |
 
 ---
 
@@ -17,9 +29,15 @@
    git clone https://github.com/HaLoBAI/wumian.git
    cd wumian
    ```
-3. **放入素材包**：从 Google Drive 下载 `wumian-assets-v1.zip`，直接解压合并到仓库根目录（确认生成 `assets/models/boss-zhang.glb`、`assets/models/hero-silverblade.glb`、`assets/audio/bgm_phase1.wav` 等文件；**不要删除**仓库原有的 `*.import` 文件）。
-   - macOS / Linux：`unzip -o ~/Downloads/wumian-assets-v1.zip -d .`
-   - Windows PowerShell：`Expand-Archive -Path "$HOME\Downloads\wumian-assets-v1.zip" -DestinationPath "." -Force`
+3. **放入素材包**：从上方 Google Drive 目录下载全部 `8` 个 `.zip` 到同一文件夹（例如 `../wumian-zips/`；若另一台电脑的 **Antigravity** 也装了官方 Google Drive 插件，直接让它从目录 `1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm` 下载并解压即可），然后全部解压合并到仓库根目录（**不要删除**仓库原有的 `*.import` 文件）：
+   - macOS / Linux：
+     ```bash
+     for z in ../wumian-zips/*.zip; do unzip -o "$z" -d .; done
+     ```
+   - Windows PowerShell：
+     ```powershell
+     Get-ChildItem ..\wumian-zips\*.zip | ForEach-Object { Expand-Archive -Path $_.FullName -DestinationPath "." -Force }
+     ```
 4. **首次导入缓存**（或直接在 Godot 项目管理器导入 `project.godot`）：
    ```bash
    # macOS（默认 /Applications/Godot.app）

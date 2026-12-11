@@ -16,7 +16,7 @@ else
 fi
 
 if [ ! -f "assets/models/boss-zhang.glb" ]; then
-  echo "Missing assets/. Download wumian-assets-v1.zip from Google Drive and extract it into $(pwd)." >&2
+  echo "Missing assets/. Download the 8 zips from Google Drive folder 1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm (see README.md) and extract them into $(pwd)." >&2
   exit 1
 fi
 
