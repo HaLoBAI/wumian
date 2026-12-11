@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+[ext_resource type="PackedScene" path="res://assets/models/weapon-staff.glb" id="2_mdl"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/weapons/qingyan_staff.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"qingyan_staff"
+display_name = "青岩禅杖"
+short_glyph = "杖"
+subtitle = "古刹镇铁"
+description = "清水岩旧传玄铁禅杖，杖长势沉，格挡卸力极佳，重砸可迅速震碎敌将架势。"
+icon = ExtResource("icon_tex")
+weapon_class = 1
+unlocked_by_default = true
+signature_skill_id = &"staff_subdue"
+accent_color = Color(0.88, 0.78, 0.52, 1)
+model_scene = ExtResource("2_mdl")
+use_normalized_loader = true
+norm_length = 2.28
+norm_grip_ratio = 0.38
+model_scale_vec = Vector3(0.56, 1, 0.56)
+uses_blade_idle_aim = false
+trail_base_local = Vector3(0, 1.18, 0)
+trail_tip_local = Vector3(0, 1.56, 0)
+trail_core_color = Color(1.48, 1.32, 0.86, 1)
+trail_edge_color = Color(0.34, 0.24, 0.12, 1)
+swing_sfx_key = &"swing_staff"
+reach = 2.60
+light_base_dmg = 26.0
+heavy_base_dmg = 68.0
+counter_base_dmg = 58.0
+light_base_posture = 27.0
+heavy_base_posture = 54.0
+counter_base_posture = 58.0
+finisher_dmg_mult = 1.45
+execute_dmg_mult = 0.96
+stamina_light = 7.0
+stamina_heavy = 16.0
+guard_chip_ratio = 0.16
+sig_guard_chip_ratio = 0.38
+swap_stamina_gain = 32.0
+combo_durs = PackedFloat32Array(0.34, 0.34, 0.55)
+combo_speeds = PackedFloat32Array(0.44, 0.45, 1.06)
+combo_chain_fracs = PackedFloat32Array(0.76, 0.76, 0.88)
+combo_lunge_base = 4.2
+heavy_dur = 0.41
+heavy_speed = 0.35
+heavy_lunge_base = 7.4
+counter_dur = 0.32
+counter_speed = 0.36
+passive_id = 2
+passive_value = 0.22
+passive_label = "镇岳沉势：重劈架势削减额外 +22%"

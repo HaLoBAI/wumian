@@ -1,0 +1,27 @@
+# Godot 4 generated cache & mono/export outputs
+.godot/
+*.translation
+export.cfg
+build/
+
+# Temporary QA / capture files (never commit)
+_qa_*
+*.tmp
+*.bak
+
+# Heavy showcase captures stored outside Git
+promo-clips/
+
+# Large binary game assets hosted in Google Drive (wumian-assets-v1.zip).
+# Keep directory traversal plus all Godot .import / .uid metadata tracked in Git
+# so resource UIDs and import flags stay identical across machines.
+assets/**
+!assets/**/
+!assets/**/*.import
+!assets/**/*.uid
+
+# OS metadata
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini

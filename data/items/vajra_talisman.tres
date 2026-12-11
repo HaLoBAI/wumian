@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_it"]
+[ext_resource type="Script" path="res://scripts/resources/status_spec.gd" id="2_st"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/items/vajra_talisman.png" id="icon_tex"]
+
+[sub_resource type="Resource" id="Status_vajra"]
+script = ExtResource("2_st")
+id = &"vajra_body"
+display_name = "金刚身"
+glyph = "刚"
+duration = 8.0
+damage_taken_mult = 0.6
+poise_hyperarmor = true
+accent_color = Color(0.96, 0.8, 0.36, 1)
+
+[resource]
+script = ExtResource("1_it")
+id = &"vajra_talisman"
+display_name = "铁皮金刚符"
+short_glyph = "符"
+description = "8 秒内受击减伤 40% 且免疫普通受击硬直（不可硬吃丝笼斩首）。"
+icon = ExtResource("icon_tex")
+accent_color = Color(0.96, 0.8, 0.36, 1)
+max_charges = 1
+refill_on_reset = true
+cooldown = 2.0
+use_anim = 3
+anim_dur = 0.46
+apply_time = 0.2
+cancel_frac = 0.55
+move_speed = 2.0
+status_to_apply = SubResource("Status_vajra")
+sfx_key = &"parry_guard"
+spark_color = Color(3.2, 2.55, 1.05, 1)

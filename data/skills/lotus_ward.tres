@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_sk"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/skills/lotus_ward.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"lotus_ward"
+display_name = "莲华护体"
+seal_glyph = "莲"
+description = "反制法印。免豆免精展开 0.55 秒宽窗金莲弹反势；成功弹开立刻返还 +1 豆并缩减 50% 冷却（不可弹红光）。"
+icon = ExtResource("icon_tex")
+slot_type = 0
+archetype = 2
+accent_color = Color(0.95, 0.86, 0.56, 1)
+focus_pip_cost = 0
+consume_all_pips = false
+extra_pip_dmg_mult = 0.0
+stamina_cost = 0.0
+cooldown = 11.0
+clip_key = &"block"
+fallback_clip_key = &"idle"
+clip_blend = 0.09
+clip_speed = 1.0
+duration = 0.55
+invuln_dur = 0.0
+cancel_block_u = 0.9
+cancel_dodge_u = 0.45
+start_sfx_key = &"parry_guard"
+start_sfx_db = 1.2
+start_sfx_pitch = 1.44
+start_dust_scale = 0.76
+ward_window = 0.55
+ward_focus_refund = 1.0
+ward_cd_refund_ratio = 0.5
+edge_color = Color(1.78, 1.66, 1.08, 1)
+body_color = Color(0.42, 0.34, 0.16, 1)
+spark_color = Color(3.4, 2.85, 1.38, 1)

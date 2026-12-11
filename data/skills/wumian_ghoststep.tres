@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_sk"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/skills/wumian_ghoststep.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_sk")
+id = &"wumian_ghoststep"
+display_name = "乌面鬼步"
+seal_glyph = "步"
+description = "身法法印。消耗 1 豆化影疾掠至敌将侧背，期间无敌并立刻激活反击窗，专破红光不可格挡技。"
+icon = ExtResource("icon_tex")
+slot_type = 0
+archetype = 1
+accent_color = Color(0.46, 0.9, 0.96, 1)
+focus_pip_cost = 1
+consume_all_pips = false
+extra_pip_dmg_mult = 0.0
+stamina_cost = 0.0
+cooldown = 6.0
+clip_key = &"slide_fwd"
+fallback_clip_key = &"roll_fwd"
+duration = 0.18
+invuln_dur = 0.36
+lunge_speed = 6.2
+start_sfx_key = &"dodge"
+start_sfx_db = 0.8
+start_sfx_pitch = 1.32
+start_dust_scale = 0.72
+edge_color = Color(0.62, 0.96, 1, 1)
+body_color = Color(0.08, 0.22, 0.3, 1)
+spark_color = Color(0.95, 2.55, 2.95, 1)

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_it"]
+[ext_resource type="Script" path="res://scripts/resources/status_spec.gd" id="2_st"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/items/agarwood_pill.png" id="icon_tex"]
+
+[sub_resource type="Resource" id="Status_agarwood"]
+script = ExtResource("2_st")
+id = &"agarwood_calm"
+display_name = "镇心息"
+glyph = "息"
+duration = 14.0
+stamina_regen_mult = 1.55
+guard_stamina_mult = 0.7
+accent_color = Color(0.46, 0.86, 0.92, 1)
+
+[resource]
+script = ExtResource("1_it")
+id = &"agarwood_pill"
+display_name = "沉香镇心丹"
+short_glyph = "丹"
+description = "立复 28 精力，且 14 秒内精力回复 +55%、格挡耗精 -30%。"
+icon = ExtResource("icon_tex")
+accent_color = Color(0.46, 0.86, 0.92, 1)
+max_charges = 2
+refill_on_reset = true
+cooldown = 1.5
+use_anim = 1
+anim_dur = 0.48
+apply_time = 0.22
+cancel_frac = 0.56
+move_speed = 2.05
+stamina_restore = 28.0
+status_to_apply = SubResource("Status_agarwood")
+sfx_key = &"gourd"
+spark_color = Color(1.05, 2.25, 2.65, 1)

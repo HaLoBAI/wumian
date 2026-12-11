@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_sk"]
+[ext_resource type="Script" path="res://scripts/resources/skill_hit_event.gd" id="2_ev"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/skills/staff_subdue.png" id="icon_tex"]
+
+[sub_resource type="Resource" id="Hit_subdue"]
+script = ExtResource("2_ev")
+trigger_u = 0.56
+strike_kind = &"heavy"
+combo_step_tag = 3
+forward_offset = 1.65
+radius = 3.15
+base_dmg = 78.0
+base_posture = 84.0
+breaks_ground_armor = true
+arc_height = 1.28
+arc_forward = 0.42
+arc_pitch_deg = 16.0
+arc_roll_deg = -86.0
+arc_dir_sign = 1.0
+arc_scale = 1.38
+arc_duration = 0.25
+arc_intensity = 0.9
+spawn_fracture = true
+fracture_length = 3.45
+fracture_width = 1.58
+spawn_dust_ring = 1.55
+spawn_refract = true
+refract_radius = 6.2
+sfx_key = &"swing_heavy"
+sfx_volume_db = 1.8
+sfx_pitch = 0.84
+extra_slam_sfx = true
+
+[resource]
+script = ExtResource("1_sk")
+id = &"staff_subdue"
+display_name = "降魔镇地"
+seal_glyph = "镇"
+description = "杖系绝学。免精力耗尽全部禅意（至少 2 豆）飞身沉砸震裂大埕，造成巨额架势削减并破除地面霸体。"
+icon = ExtResource("icon_tex")
+slot_type = 1
+archetype = 0
+accent_color = Color(0.95, 0.72, 0.34, 1)
+focus_pip_cost = 2
+consume_all_pips = true
+extra_pip_dmg_mult = 0.24
+stamina_cost = 0.0
+cooldown = 10.0
+clip_key = &"slam"
+fallback_clip_key = &"flourish"
+clip_blend = 0.09
+clip_speed = 0.33
+duration = 0.44
+invuln_dur = 0.38
+track_target_until_u = 0.46
+lunge_until_u = 0.44
+lunge_speed = 10.4
+brake_drag = 9.5
+cancel_block_u = 0.82
+cancel_dodge_u = 0.84
+trail_start_u = 0.18
+trail_end_u = 0.78
+start_sfx_key = &"swing_staff"
+start_sfx_db = 1.1
+start_sfx_pitch = 0.86
+start_dust_scale = 0.92
+hit_events = Array[ExtResource("2_ev")]([SubResource("Hit_subdue")])
+edge_color = Color(1.92, 1.48, 0.72, 1)
+body_color = Color(0.54, 0.32, 0.12, 1)
+spark_color = Color(3.6, 2.35, 0.92, 1)

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+[ext_resource type="PackedScene" path="res://assets/models/weapon-silverblade.glb" id="2_mdl"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/weapons/silver_blade.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"silver_blade"
+display_name = "霜银直曲刀"
+short_glyph = "刀"
+subtitle = "行者旧刃"
+description = "百炼霜银大马士革直曲刀，短柄阔锋，收放凌厉。最宜精准弹反与疾走连斩。"
+icon = ExtResource("icon_tex")
+weapon_class = 0
+unlocked_by_default = true
+signature_skill_id = &"sword_judgment"
+accent_color = Color(0.76, 0.88, 0.98, 1)
+model_scene = ExtResource("2_mdl")
+use_normalized_loader = false
+model_scale_vec = Vector3(1, 1, 1)
+uses_blade_idle_aim = true
+trail_base_local = Vector3(0, 0.24, 0.018)
+trail_tip_local = Vector3(0, 1.44, -0.035)
+trail_core_color = Color(1.36, 1.52, 1.82, 1)
+trail_edge_color = Color(0.18, 0.24, 0.34, 1)
+swing_sfx_key = &"swing_blade"
+reach = 2.25
+light_base_dmg = 22.0
+heavy_base_dmg = 68.0
+counter_base_dmg = 70.8
+light_base_posture = 19.0
+heavy_base_posture = 44.0
+counter_base_posture = 48.0
+finisher_dmg_mult = 1.45
+execute_dmg_mult = 1.0
+stamina_light = 5.5
+stamina_heavy = 14.0
+guard_chip_ratio = 0.25
+sig_guard_chip_ratio = 0.48
+swap_stamina_gain = 30.0
+combo_durs = PackedFloat32Array(0.29, 0.29, 0.49)
+combo_speeds = PackedFloat32Array(0.52, 0.53, 1.19)
+combo_chain_fracs = PackedFloat32Array(0.76, 0.76, 0.88)
+combo_lunge_base = 5.2
+heavy_dur = 0.36
+heavy_speed = 0.4
+heavy_lunge_base = 12.4
+counter_dur = 0.28
+counter_speed = 0.41
+passive_id = 1
+passive_value = 0.25
+passive_label = "寒锋连息：精准弹反额外 +0.25 禅意"

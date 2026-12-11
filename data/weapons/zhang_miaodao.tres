@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+[ext_resource type="PackedScene" path="res://assets/models/weapon-quanzhou-saber.glb" id="2_mdl"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/weapons/zhang_miaodao.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"zhang_miaodao"
+display_name = "张将遗刃·苗刀"
+short_glyph = "苗"
+subtitle = "傀儡旧兵"
+description = "降伏张将后所得雁翎长苗刀，刃长势阔，三段疾旋斩可激起裂帛金芒冲击。"
+icon = ExtResource("icon_tex")
+weapon_class = 3
+unlocked_by_default = false
+unlock_hint = "首次击败「张将」解锁"
+signature_skill_id = &"sword_judgment"
+accent_color = Color(0.96, 0.78, 0.42, 1)
+model_scene = ExtResource("2_mdl")
+use_normalized_loader = false
+model_scale_vec = Vector3(0.46, 0.5, 0.46)
+uses_blade_idle_aim = true
+trail_base_local = Vector3(0, 0.22, 0.018)
+trail_tip_local = Vector3(0, 1.56, -0.032)
+trail_core_color = Color(1.72, 1.44, 0.78, 1)
+trail_edge_color = Color(0.48, 0.24, 0.1, 1)
+swing_sfx_key = &"swing_blade"
+reach = 2.75
+light_base_dmg = 25.0
+heavy_base_dmg = 76.0
+counter_base_dmg = 74.0
+light_base_posture = 21.0
+heavy_base_posture = 47.0
+counter_base_posture = 50.0
+finisher_dmg_mult = 1.5
+execute_dmg_mult = 1.12
+stamina_light = 6.0
+stamina_heavy = 15.0
+guard_chip_ratio = 0.26
+sig_guard_chip_ratio = 0.5
+swap_stamina_gain = 30.0
+combo_durs = PackedFloat32Array(0.32, 0.32, 0.52)
+combo_speeds = PackedFloat32Array(0.47, 0.48, 1.12)
+combo_chain_fracs = PackedFloat32Array(0.76, 0.76, 0.88)
+combo_lunge_base = 6.0
+heavy_dur = 0.39
+heavy_speed = 0.37
+heavy_lunge_base = 13.4
+counter_dur = 0.3
+counter_speed = 0.38
+passive_id = 4
+passive_value = 0.9
+passive_label = "余丝裂帛：三段斩追加远程金芒冲击弧"

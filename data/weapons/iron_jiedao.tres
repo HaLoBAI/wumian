@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+[ext_resource type="PackedScene" path="res://assets/models/weapon-blade.glb" id="2_mdl"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/weapons/iron_jiedao.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"iron_jiedao"
+display_name = "玄铁古戒刀"
+short_glyph = "戒"
+subtitle = "伏魔重锋"
+description = "厚脊玄铁戒刀，出招略缓却刀刀入骨，破防后的断线处决威力卓绝。"
+icon = ExtResource("icon_tex")
+weapon_class = 2
+unlocked_by_default = true
+signature_skill_id = &"sword_judgment"
+accent_color = Color(0.92, 0.62, 0.38, 1)
+model_scene = ExtResource("2_mdl")
+use_normalized_loader = true
+norm_length = 1.68
+norm_grip_ratio = 0.22
+model_scale_vec = Vector3(0.82, 1, 0.88)
+grip_euler_deg = Vector3(0, 180, 0)
+uses_blade_idle_aim = true
+trail_base_local = Vector3(0, 0.28, 0)
+trail_tip_local = Vector3(0, 1.44, 0)
+trail_core_color = Color(1.58, 1.16, 0.66, 1)
+trail_edge_color = Color(0.42, 0.16, 0.08, 1)
+swing_sfx_key = &"swing_blade"
+reach = 2.10
+light_base_dmg = 29.0
+heavy_base_dmg = 82.0
+counter_base_dmg = 76.0
+light_base_posture = 22.0
+heavy_base_posture = 50.0
+counter_base_posture = 52.0
+finisher_dmg_mult = 1.52
+execute_dmg_mult = 1.28
+stamina_light = 6.5
+stamina_heavy = 16.0
+guard_chip_ratio = 0.2
+sig_guard_chip_ratio = 0.42
+swap_stamina_gain = 28.0
+combo_durs = PackedFloat32Array(0.34, 0.34, 0.54)
+combo_speeds = PackedFloat32Array(0.44, 0.45, 1.08)
+combo_chain_fracs = PackedFloat32Array(0.76, 0.76, 0.88)
+combo_lunge_base = 4.8
+heavy_dur = 0.41
+heavy_speed = 0.35
+heavy_lunge_base = 10.6
+counter_dur = 0.31
+counter_speed = 0.37
+passive_id = 3
+passive_value = 0.28
+passive_label = "断业重锋：处决伤害额外 +28%"

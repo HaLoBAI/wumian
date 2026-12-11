@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_it"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/items/qingyan_gourd.png" id="icon_tex"]
+
+[resource]
+script = ExtResource("1_it")
+id = &"qingyan_gourd"
+display_name = "清水甘露葫芦"
+short_glyph = "葫"
+description = "盛以蓬莱岩清泉甘露，饮之立复 56% 最大气血。每局入殿自动补满。"
+icon = ExtResource("icon_tex")
+accent_color = Color(0.52, 0.88, 0.74, 1)
+max_charges = 3
+refill_on_reset = true
+cooldown = 1.0
+use_anim = 0
+anim_dur = 0.62
+apply_time = 0.26
+cancel_frac = 0.56
+move_speed = 1.65
+heal_ratio = 0.56
+sfx_key = &"gourd"
+spark_color = Color(1.4, 2.35, 1.65, 1)

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="1_it"]
+[ext_resource type="Script" path="res://scripts/resources/status_spec.gd" id="2_st"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/items/cinnabar_powder.png" id="icon_tex"]
+
+[sub_resource type="Resource" id="Status_cinnabar"]
+script = ExtResource("2_st")
+id = &"cinnabar_edge"
+display_name = "朱砂锋"
+glyph = "锋"
+duration = 18.0
+dmg_mult = 1.24
+posture_mult = 1.18
+accent_color = Color(0.98, 0.48, 0.28, 1)
+weapon_tint_core = Color(2.05, 1.02, 0.42, 1)
+weapon_tint_edge = Color(0.72, 0.16, 0.06, 1)
+
+[resource]
+script = ExtResource("1_it")
+id = &"cinnabar_powder"
+display_name = "朱砂淬锋粉"
+short_glyph = "砂"
+description = "抹拭刃锋，18 秒内伤害 +24%、架势削减 +18%，刀光燃起赤金朱砂。"
+icon = ExtResource("icon_tex")
+accent_color = Color(0.98, 0.48, 0.28, 1)
+max_charges = 2
+refill_on_reset = true
+cooldown = 1.5
+use_anim = 2
+anim_dur = 0.54
+apply_time = 0.26
+cancel_frac = 0.58
+move_speed = 1.75
+status_to_apply = SubResource("Status_cinnabar")
+sfx_key = &"swing_blade"
+spark_color = Color(3.4, 1.35, 0.48, 1)

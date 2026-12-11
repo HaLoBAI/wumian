@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="LoadoutCatalog" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/loadout_catalog.gd" id="1_cat"]
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="2_wd"]
+[ext_resource type="Script" path="res://scripts/resources/item_data.gd" id="3_it"]
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="4_sk"]
+[ext_resource type="Resource" path="res://data/weapons/silver_blade.tres" id="10_w1"]
+[ext_resource type="Resource" path="res://data/weapons/qingyan_staff.tres" id="11_w2"]
+[ext_resource type="Resource" path="res://data/weapons/iron_jiedao.tres" id="12_w3"]
+[ext_resource type="Resource" path="res://data/weapons/zhang_miaodao.tres" id="13_w4"]
+[ext_resource type="Resource" path="res://data/items/qingyan_gourd.tres" id="20_i1"]
+[ext_resource type="Resource" path="res://data/items/agarwood_pill.tres" id="21_i2"]
+[ext_resource type="Resource" path="res://data/items/cinnabar_powder.tres" id="22_i3"]
+[ext_resource type="Resource" path="res://data/items/vajra_talisman.tres" id="23_i4"]
+[ext_resource type="Resource" path="res://data/skills/sword_judgment.tres" id="30_s1"]
+[ext_resource type="Resource" path="res://data/skills/staff_subdue.tres" id="31_s2"]
+[ext_resource type="Resource" path="res://data/skills/wumian_ghoststep.tres" id="32_s3"]
+[ext_resource type="Resource" path="res://data/skills/thunder_snap.tres" id="33_s4"]
+[ext_resource type="Resource" path="res://data/skills/lotus_ward.tres" id="34_s5"]
+
+[resource]
+script = ExtResource("1_cat")
+weapons = Array[ExtResource("2_wd")]([ExtResource("10_w1"), ExtResource("11_w2"), ExtResource("12_w3"), ExtResource("13_w4")])
+items = Array[ExtResource("3_it")]([ExtResource("20_i1"), ExtResource("21_i2"), ExtResource("22_i3"), ExtResource("23_i4")])
+skills = Array[ExtResource("4_sk")]([ExtResource("30_s1"), ExtResource("31_s2"), ExtResource("32_s3"), ExtResource("33_s4"), ExtResource("34_s5")])
+default_equipped_weapons = Array[StringName]([&"silver_blade", &"qingyan_staff"])
+default_equipped_items = Array[StringName]([&"qingyan_gourd", &"agarwood_pill", &"cinnabar_powder"])
+default_equipped_skills = Array[StringName]([&"wumian_ghoststep", &"thunder_snap", &"lotus_ward"])
