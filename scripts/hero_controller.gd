@@ -944,43 +944,55 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 	var raw_stride := 0.0
 	if _upright_walk_w > 0.005:
 		var lf_sw := _bi("l_foot"); var rf_sw := _bi("r_foot")
+		var lk_sw := _bi("l_leg"); var rk_sw := _bi("r_leg")
 		if lf_sw >= 0 and rf_sw >= 0:
-			raw_stride = clampf((_skel.get_bone_global_pose(rf_sw).origin.z - _skel.get_bone_global_pose(lf_sw).origin.z) / 0.42, -1.0, 1.0)
-	_walk_swing_s = lerpf(_walk_swing_s, raw_stride, 1.0 - exp(-14.0 * dt))
+			var f_diff := (_skel.get_bone_global_pose(rf_sw).origin.z - _skel.get_bone_global_pose(lf_sw).origin.z) + 0.055
+			var k_diff := (_skel.get_bone_global_pose(rk_sw).origin.z - _skel.get_bone_global_pose(lk_sw).origin.z) + 0.060 if (lk_sw >= 0 and rk_sw >= 0) else f_diff * 0.6
+			raw_stride = clampf((f_diff * 0.65 + k_diff * 0.58) / 0.62, -1.0, 1.0)
+	_walk_swing_s = lerpf(_walk_swing_s, raw_stride, 1.0 - exp(-34.0 * dt))
 
 	if _upright_walk_w > 0.005:
 		var ww := _upright_walk_w * _upright_walk_w * (3.0 - 2.0 * _upright_walk_w) * (1.0 - _poise_w * 0.85)
 		if ww > 0.005:
-			for b_nm in ["spine", "spine1", "spine2", "neck", "head"]:
+			# Strongly damp run_fast's heavy 33cm sprint whip so shoulders counter-rotate symmetrically with legs (never stuck right-shoulder-forward)
+			for b_nm in ["spine", "spine1", "spine2"]:
 				var bi := _bi(String(b_nm))
 				if bi >= 0:
 					var rq := _skel.get_bone_rest(bi).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(bi, _skel.get_bone_pose_rotation(bi).slerp(rq, ww * 0.52))
+					_skel.set_bone_pose_rotation(bi, _skel.get_bone_pose_rotation(bi).slerp(rq, ww * 0.86))
+			for h_nm in ["neck", "head"]:
+				var hbi := _bi(String(h_nm))
+				if hbi >= 0:
+					var hrq := _skel.get_bone_rest(hbi).basis.orthonormalized().get_rotation_quaternion()
+					_skel.set_bone_pose_rotation(hbi, _skel.get_bone_pose_rotation(hbi).slerp(hrq, ww * 0.90))
 			for sh_nm in ["l_sh", "r_sh"]:
 				var sbi := _bi(String(sh_nm))
 				if sbi >= 0:
 					var srq := _skel.get_bone_rest(sbi).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(sbi, _skel.get_bone_pose_rotation(sbi).slerp(srq, ww * 0.44))
-			# Grounded martial gait ("沉髋滑步"): damp 56% of lateral pelvic Z-sway for solid masculine footwork
+					_skel.set_bone_pose_rotation(sbi, _skel.get_bone_pose_rotation(sbi).slerp(srq, ww * 0.90))
+			# Grounded martial gait ("沉髋滑步"): damp 62% of lateral pelvic sway and yaw bias for centered footwork
 			if hi_p >= 0:
 				var h_rest := _skel.get_bone_rest(hi_p).basis.orthonormalized().get_rotation_quaternion()
 				var h_cur := _skel.get_bone_pose_rotation(hi_p).normalized()
 				var h_eul := (h_rest.inverse() * h_cur).get_euler()
-				h_eul.z *= (1.0 - ww * 0.56)
+				h_eul.z *= (1.0 - ww * 0.62)
+				h_eul.y *= (1.0 - ww * 0.35)
 				_skel.set_bone_pose_rotation(hi_p, (h_rest * Quaternion.from_euler(h_eul)).normalized())
-			var chest_tw := -3.4 * _walk_swing_s
-			PoseComposer.rotate_bone_model(_skel, sp, Vector3(-4.2, 4.0 + chest_tw * 0.35, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, sp1, Vector3(-4.8, 3.0 + chest_tw * 0.65, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(-5.2, 3.5 + chest_tw, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, nk, Vector3(1.8, -5.0 - chest_tw * 0.45, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, hd, Vector3(5.6, -5.5 - chest_tw * 0.55, 0.0), ww)
-			var carry_w := ww * (0.64 if _is_sprinting else 0.78)
-			# Natural dropped clavicles (沉肩坠肘): gentle asymmetric drop on sword side + subtle stride-coupled protraction & step settle
-			var step_settle := (1.0 - absf(_walk_swing_s)) * 1.8
-			_apply_clavicle_poise(lsh_b, rsh_b, 10.5 + step_settle, 2.0 + _walk_swing_s * 4.5, 13.0 + step_settle, -2.0 - _walk_swing_s * 3.5, ww, 0.88)
-			# Keep upper arms draped naturally beside ribcage (~16 deg, not 30 deg A-pose); angle forearm softly around waist scabbard
-			var sw_l := _walk_swing_s * (0.28 if _is_sprinting else 0.18)
-			var sw_r := -_walk_swing_s * (0.18 if _is_sprinting else 0.12)
+			# Balanced zero-centered opposite-phase chest twist (-Y advances left shoulder when right foot steps forward) with steady gaze
+			var chest_tw := -3.8 * _walk_swing_s
+			PoseComposer.rotate_bone_model(_skel, sp, Vector3(-3.2, chest_tw * 0.35, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, sp1, Vector3(-3.8, chest_tw * 0.65, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(-4.2, chest_tw, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, nk, Vector3(1.5, -chest_tw * 0.85, 0.0), ww)
+			PoseComposer.rotate_bone_model(_skel, hd, Vector3(4.2, -chest_tw * 1.15, 0.0), ww)
+			var carry_w := ww * (0.66 if _is_sprinting else 0.82)
+			# Natural dropped clavicles (沉肩坠肘) with symmetric stride-coupled opposite-phase protraction & subtle step settle
+			var step_settle := (1.0 - absf(_walk_swing_s)) * 1.4
+			var sh_prot := _walk_swing_s * 3.8
+			_apply_clavicle_poise(lsh_b, rsh_b, 10.5 + step_settle, sh_prot, 12.6 + step_settle, -sh_prot, ww, 0.92)
+			# Keep upper arms draped naturally beside ribcage (~16 deg, symmetric opposite-phase swing zero-locked to stride)
+			var sw_l := _walk_swing_s * (0.28 if _is_sprinting else 0.22)
+			var sw_r := -_walk_swing_s * (0.20 if _is_sprinting else 0.16)
 			var scab_flare := maxf(0.0, -_walk_swing_s) * 0.18
 			if wstyle == "staff" and not _is_sprinting:
 				# 「行者抱月斜行杖」: two-handed diagonal temple-monk iron staff walk carriage
