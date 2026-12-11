@@ -13,7 +13,7 @@
 | `02-sfx.zip` | `assets/sfx` | `4.8 MB` | `1bmb_XjC-xU23tNOk4KBvpdOjpxUTy3YH` |
 | `03-audio-bgm.zip` | `assets/audio`（融合 BGM） | `19.0 MB` | `1Jd-J8gCfg2bvB1L8tSMRB3KgBzuI9XQp` |
 | `04-textures.zip` | `assets/textures` | `56.2 MB` | `1Lk5ezyJoZgrI43KQuLtPWFfgulrmF17L` |
-| `05-models-hero-env-weapons.zip` | 主角、古树、兵器与动画库 | `78.3 MB` | `18LyodKt6sINhR-bYu2OdB2uaN_aMz3B-` |
+| `05-models-hero-env-weapons.zip` | 主角、古树、兵器与动画库 | `78.4 MB` | `18LyodKt6sINhR-bYu2OdB2uaN_aMz3B-` |
 | `06-boss-textures-misc.zip` | Boss 辅助贴图 | `37.3 MB` | `1Pr6w8NgyPEXVxSOrKpLHTLEUSjzhNO5K` |
 | `07-boss-albedo-8k.zip` | Boss 8K 漫反射贴图 | `81.8 MB` | `1hp55D1Hk8xnJ5uvusp5Q3LVXYPejXwlz` |
 | `08-boss-mesh.zip` | Boss 84k 主模型 | `119.3 MB` | `1XSH-dyvgvQs5ZG-QYUEwWLUFn_V7zRE5` |

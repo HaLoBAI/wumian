@@ -112,6 +112,8 @@ var _l_palm_c := Vector3(-0.008, 0.095, 0.034)
 var _l_grip_y := Vector3.UP
 var _l_palm_n := Vector3(-0.64, 0.04, 0.77)
 var _walk_swing_s := 0.0
+var _walk_swing_lag := 0.0
+var _walk_gait_m := 0.0
 var _active_pose_id := ""
 var _parry_kick := 0.0
 var _guard_push := 0.0
@@ -950,114 +952,141 @@ func _apply_silverblade_upright_poise(dt: float) -> void:
 			var k_diff := (_skel.get_bone_global_pose(rk_sw).origin.z - _skel.get_bone_global_pose(lk_sw).origin.z) + 0.060 if (lk_sw >= 0 and rk_sw >= 0) else f_diff * 0.6
 			raw_stride = clampf((f_diff * 0.65 + k_diff * 0.58) / 0.62, -1.0, 1.0)
 	_walk_swing_s = lerpf(_walk_swing_s, raw_stride, 1.0 - exp(-44.0 * dt))
+	# ~69 ms pendulum lag mirroring Bandai Namco DS1 walk_active forearm/elbow lag (+67 ms)
+	_walk_swing_lag = lerpf(_walk_swing_lag, _walk_swing_s, 1.0 - exp(-14.5 * dt))
+	var hspd_loco := Vector2(vel.x, vel.z).length()
+	var tgt_gait := 1.0 if _is_sprinting else (0.0 if _is_retreating else clampf((hspd_loco - 2.65) / 3.85, 0.0, 0.72))
+	_walk_gait_m = lerpf(_walk_gait_m, tgt_gait, 1.0 - exp(-9.5 * dt))
 
 	if _upright_walk_w > 0.005:
 		var ww := _upright_walk_w * _upright_walk_w * (3.0 - 2.0 * _upright_walk_w) * (1.0 - _poise_w * 0.85)
 		if ww > 0.005:
-			# Real-human 3D gait profile (Apple Vision VNDetectHumanBodyPose3D on walking.mp4 n=120 & intel_walk.mp4 n=85):
-			#   shoulder yaw amp = +-1.9..3.3 deg (sh_z +-1.1..2.0 cm), clavicle slope = -12.1 deg,
-			#   upper-arm abduction = ~15 deg resting slightly behind shoulder line (z = -0.09..-0.18),
-			#   calm elbow bend = ~24-26 deg (+-3 deg), zero-lag opposite-phase arm swing (r = +0.936).
+			# Combat-stalk & advance biomechanics calibrated against Bandai Namco DS1 optical mocap
+			# (walk_angry lean +7.6 deg, pelvY +-8.0 deg, pelvR +-6.1 deg, chestY +-10.4 deg, chestR +-3.1 deg,
+			#  headY +-2.9 deg stabilized; walk_active +67 ms forearm pendulum lag & dynamic elbow fold).
+			var g := _walk_gait_m
+			var s := _walk_swing_s
+			var sl := _walk_swing_lag
+			var s2 := s * s
+			var whip := clampf(s - sl, -0.65, 0.65)
 			for b_nm in ["spine", "spine1", "spine2"]:
 				var bi := _bi(String(b_nm))
 				if bi >= 0:
 					var rq := _skel.get_bone_rest(bi).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(bi, _skel.get_bone_pose_rotation(bi).slerp(rq, ww * 0.97))
+					_skel.set_bone_pose_rotation(bi, _skel.get_bone_pose_rotation(bi).slerp(rq, ww * 0.86))
 			for h_nm in ["neck", "head"]:
 				var hbi := _bi(String(h_nm))
 				if hbi >= 0:
 					var hrq := _skel.get_bone_rest(hbi).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(hbi, _skel.get_bone_pose_rotation(hbi).slerp(hrq, ww * 0.98))
+					_skel.set_bone_pose_rotation(hbi, _skel.get_bone_pose_rotation(hbi).slerp(hrq, ww * 0.92))
 			for sh_nm in ["l_sh", "r_sh"]:
 				var sbi := _bi(String(sh_nm))
 				if sbi >= 0:
 					var srq := _skel.get_bone_rest(sbi).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(sbi, _skel.get_bone_pose_rotation(sbi).slerp(srq, ww * 0.97))
-			# Grounded calm pelvis: damp excess sprint roll/yaw so torso glides level above the stride
+					_skel.set_bone_pose_rotation(sbi, _skel.get_bone_pose_rotation(sbi).slerp(srq, ww * 0.88))
+			# Preserve athletic hip roll/yaw elasticity for organic weight shift; center backpedal twist bias
 			if hi_p >= 0:
 				var h_rest := _skel.get_bone_rest(hi_p).basis.orthonormalized().get_rotation_quaternion()
 				var h_cur := _skel.get_bone_pose_rotation(hi_p).normalized()
 				var h_eul := (h_rest.inverse() * h_cur).get_euler()
-				h_eul.z *= (1.0 - ww * 0.72)
-				h_eul.y *= (1.0 - ww * 0.65)
+				h_eul.z *= (1.0 - ww * 0.44)
+				h_eul.y *= (1.0 - ww * (0.76 if _is_retreating else 0.42))
 				_skel.set_bone_pose_rotation(hi_p, (h_rest * Quaternion.from_euler(h_eul)).normalized())
-			var chest_tw := (-2.2 if _is_sprinting else -1.55) * _walk_swing_s
-			PoseComposer.rotate_bone_model(_skel, sp, Vector3(-2.6, chest_tw * 0.35, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, sp1, Vector3(-3.0, chest_tw * 0.65, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(-3.2, chest_tw, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, nk, Vector3(1.2, -chest_tw * 0.85, 0.0), ww)
-			PoseComposer.rotate_bone_model(_skel, hd, Vector3(3.4, -chest_tw * 1.15, 0.0), ww)
-			var carry_w := ww * (0.72 if _is_sprinting else 0.90)
-			# Dropped serene clavicles matching measured -12.1 deg slope with minimal +-1.1 deg micro-glide
-			var step_settle := (1.0 - absf(_walk_swing_s)) * 0.8
-			var sh_prot := _walk_swing_s * (1.8 if _is_sprinting else 1.1)
-			_apply_clavicle_poise(lsh_b, rsh_b, 10.8 + step_settle, sh_prot, 12.2 + step_settle, -sh_prot, ww, 0.97)
-			var sw_l := _walk_swing_s * (0.24 if _is_sprinting else 0.14)
-			var sw_r := -_walk_swing_s * (0.16 if _is_sprinting else 0.10)
-			var scab_flare := maxf(0.0, -_walk_swing_s) * 0.16
+				if _hips_rest_saved:
+					var base_sink := -0.036 if _is_retreating else -lerpf(0.026, 0.048, g)
+					var step_dip := -lerpf(0.012, 0.018, g) * s2
+					var cur_hp_w := _skel.get_bone_pose_position(hi_p)
+					_skel.set_bone_pose_position(hi_p, cur_hp_w + Vector3(0.0, (base_sink + step_dip) * ww, 0.0))
+			var lean_tot := (7.0 if _is_retreating else lerpf(6.8, 15.2, g)) + (s2 - 0.5) * lerpf(2.2, 3.4, g)
+			var blade_base := 11.5 if wstyle == "miaodao" else 9.0
+			var blade_yaw := 12.0 if _is_retreating else lerpf(blade_base, 3.2, g)
+			var tw_tot := (-5.8 if _is_retreating else -lerpf(8.0, 12.8, g)) * s
+			var yaw_tot := blade_yaw + tw_tot
+			var roll_tot := (-2.2 if _is_retreating else lerpf(3.2, 4.6, g)) * sl
+			PoseComposer.rotate_bone_model(_skel, sp, Vector3(lean_tot * 0.28, yaw_tot * 0.24, roll_tot * 0.25), ww)
+			PoseComposer.rotate_bone_model(_skel, sp1, Vector3(lean_tot * 0.34, yaw_tot * 0.34, roll_tot * 0.35), ww)
+			PoseComposer.rotate_bone_model(_skel, sp2, Vector3(lean_tot * 0.38, yaw_tot * 0.42, roll_tot * 0.40), ww)
+			# Counter-stabilize neck & head (slight fierce chin-tuck, eyes locked straight downrange)
+			PoseComposer.rotate_bone_model(_skel, nk, Vector3(-lean_tot * 0.46, -yaw_tot * 0.44, -roll_tot * 0.45), ww)
+			PoseComposer.rotate_bone_model(_skel, hd, Vector3(-lean_tot * 0.42, -yaw_tot * 0.48, -roll_tot * 0.48), ww)
+			var carry_w := ww * (0.76 if _is_sprinting else 0.90)
+			# Dropped coiled clavicles with elastic weight-acceptance settle and opposing shoulder glide
+			var step_settle := sl * sl * 1.4
+			var sh_tilt := s * lerpf(1.1, 1.8, g)
+			var sh_prot := s * (1.8 if _is_retreating else lerpf(3.2, 5.0, g))
+			var cl_base_l := lerpf(9.6, 8.2, g)
+			var cl_base_r := lerpf(11.8, 10.2, g)
+			_apply_clavicle_poise(lsh_b, rsh_b, cl_base_l + step_settle - sh_tilt, sh_prot + (1.6 if blade_yaw > 6.0 else 0.0), cl_base_r + step_settle + sh_tilt, -sh_prot - (1.4 if blade_yaw > 6.0 else 0.0), ww, 0.88)
+			var sw_r := -s * lerpf(0.14, 0.24, g)
+			var sw_r_lag := -sl * lerpf(0.14, 0.24, g)
+			var scab_flare := maxf(0.0, -s) * 0.16
+			var fwd_bend := clampf((sl + 0.36) * 0.76, 0.0, 1.0)
+			var l_ux := lerpf(0.27, 0.31, g) + scab_flare * 0.24 - maxf(0.0, s) * 0.04
+			var l_uz := lerpf(-0.10, -0.02, g) + s * (0.14 if _is_retreating else lerpf(0.28, 0.46, g))
+			var l_fx := lerpf(0.35, 0.30, g) + scab_flare * 0.88 - fwd_bend * 0.09
+			var l_fy := lerpf(-0.91, -0.76, g) + fwd_bend * lerpf(0.18, 0.32, g)
+			var l_fz := l_uz + lerpf(0.24, 0.40, g) + fwd_bend * lerpf(0.26, 0.34, g)
 			if wstyle == "staff" and not _is_sprinting:
-				# 「行者抱月斜行杖」: two-handed diagonal temple-monk iron staff walk carriage
-				_apply_clavicle_poise(lsh_b, rsh_b, 7.0, 6.5, 8.5, 5.5, carry_w, 0.86)
-				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.30, -0.84, 0.45).normalized(), Vector3(-0.08, -0.34, 0.94), carry_w, 10.0, 0.0)
-				_aim_hand_blade(rh, _grip_y_r, Vector3(0.56, 0.44, 0.70), carry_w)
+				# 「行者抱月斜行杖」: two-handed diagonal temple-monk iron staff combat carriage
+				_apply_clavicle_poise(lsh_b, rsh_b, 7.0 + step_settle, 6.5 + sh_prot * 0.4, 8.5 + step_settle, 5.5 - sh_prot * 0.4, carry_w, 0.84)
+				PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.30, -0.84, 0.45 + sw_r * 0.25).normalized(), Vector3(-0.08, -0.34 + sl * 0.04, 0.94 + sw_r_lag * 0.20), carry_w, 10.0, 0.0)
+				_aim_hand_blade(rh, _grip_y_r, Vector3(0.56, 0.44 + whip * 0.08, 0.70), carry_w)
 				var staff_mid := _weapon_point_model(Vector3(0.0, 0.34, 0.0))
 				var staff_dir := (_weapon_point_model(Vector3(0.0, 0.56, 0.0)) - staff_mid).normalized()
 				_solve_left_hand_grip_ik(la, lfa, lh, staff_mid, staff_dir, Vector3(0.76, -0.60, 0.14), carry_w * 0.98, -10.0, 4.0)
 				_l_hand_mode = "grip"
 				_l_hand_w = maxf(_l_hand_w, carry_w)
 			elif wstyle == "miaodao" and not _is_sprinting:
-				# 「苗刀顺步拖锋冷行」: tame both arms' sprint roll; elbows hang slightly behind shoulder line opening the chest
+				# 「苗刀半身沉步拖锋」: coiled bladed advance, lagged open-palm left counterbalance, weighty dragging saber tip
 				for ab_nm: String in ["l_arm", "l_fore", "l_hand", "r_arm", "r_fore"]:
 					var abi := _bi(ab_nm)
 					if abi >= 0:
-						_skel.set_bone_pose_rotation(abi, _skel.get_bone_pose_rotation(abi).slerp(_skel.get_bone_rest(abi).basis.orthonormalized().get_rotation_quaternion(), ww * 0.88))
+						_skel.set_bone_pose_rotation(abi, _skel.get_bone_pose_rotation(abi).slerp(_skel.get_bone_rest(abi).basis.orthonormalized().get_rotation_quaternion(), ww * 0.80))
 				PoseComposer.aim_arm(_skel, la, lfa, lh,
-					Vector3(0.25 + scab_flare * 0.28, -0.96, -0.09 + sw_l).normalized(),
-					Vector3(0.36 + scab_flare, -0.91, 0.17 + sw_l * 1.08).normalized(),
-					ww * 0.92, -4.0, -2.0)
+					Vector3(l_ux, -0.94, l_uz).normalized(),
+					Vector3(l_fx, l_fy, l_fz).normalized(),
+					ww * 0.90, -5.0, -2.0)
 				if lh >= 0:
 					var lhrq_m := _skel.get_bone_rest(lh).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq_m, ww * 0.92))
+					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq_m, ww * 0.76))
+					PoseComposer.rotate_bone_model(_skel, lh, Vector3(-whip * 20.0 + fwd_bend * 8.0, -7.0 - fwd_bend * 5.0, -4.0 + sl * 5.0), ww * 0.74)
 				if _is_retreating:
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.28, -0.90, 0.32 + sw_r * 0.45).normalized(), Vector3(-0.30, -0.52, 0.80 + sw_r * 0.50).normalized(), carry_w, 8.0, 2.0)
-					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.46, -0.10 + sw_r * 0.14, 0.88).normalized(), carry_w)
+					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.28, -0.88, 0.34 + sw_r * 0.35).normalized(), Vector3(-0.28, -0.48 + sl * 0.05, 0.82 + sw_r_lag * 0.38).normalized(), carry_w, 8.0, 2.0)
+					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.42, -0.06 + sw_r_lag * 0.12 + whip * 0.08, 0.90).normalized(), carry_w)
 				else:
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.26, -0.95, -0.14 + sw_r).normalized(), Vector3(-0.34, -0.90, -0.26 + sw_r * 1.08).normalized(), carry_w * 0.98, 6.0, 4.0)
-					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.40, -0.48 + sw_r * 0.16, -0.78 + sw_r * 0.24).normalized(), carry_w * 0.94)
+					var r_uz := lerpf(-0.14, -0.22, g) + sw_r
+					var r_fz := r_uz - lerpf(0.11, 0.18, g) + sw_r_lag * 0.55
+					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.29, -0.93, r_uz).normalized(), Vector3(-0.37, -0.86, r_fz).normalized(), carry_w * 0.94, 6.0, 4.0)
+					_aim_hand_blade(rh, _grip_y_r, Vector3(-0.42 + sl * 0.05, -0.45 + sw_r_lag * 0.16 + whip * 0.14, -0.79 + sw_r_lag * 0.22).normalized(), carry_w * 0.90)
 				_l_hand_mode = "relaxed"
-				_l_hand_w = maxf(_l_hand_w, ww * 0.90)
+				_l_hand_w = maxf(_l_hand_w, ww * 0.88)
 			else:
-				# Single-hand swordsman carry: Vision 3D real-human elbow-back drape, calm ~25 deg bend, subtle zero-lag swing
+				# Single-hand swordsman combat gait: dynamic elbow pendulum lag and weighted trailing blade
 				for ab_nm: String in ["l_arm", "l_fore", "l_hand", "r_arm", "r_fore"]:
 					var abi := _bi(ab_nm)
 					if abi >= 0:
-						_skel.set_bone_pose_rotation(abi, _skel.get_bone_pose_rotation(abi).slerp(_skel.get_bone_rest(abi).basis.orthonormalized().get_rotation_quaternion(), ww * (0.72 if _is_sprinting else 0.88)))
-				if _is_sprinting:
-					PoseComposer.aim_arm(_skel, la, lfa, lh,
-						Vector3(0.28 + scab_flare * 0.25, -0.93, 0.06 + sw_l).normalized(),
-						Vector3(0.34 + scab_flare, -0.78, 0.44 + sw_l * 1.15).normalized(),
-						ww * 0.82, -4.0, -2.0)
-				else:
-					PoseComposer.aim_arm(_skel, la, lfa, lh,
-						Vector3(0.25 + scab_flare * 0.28, -0.96, -0.09 + sw_l).normalized(),
-						Vector3(0.36 + scab_flare, -0.91, 0.16 + sw_l * 1.08).normalized(),
-						ww * 0.92, -4.0, -2.0)
+						_skel.set_bone_pose_rotation(abi, _skel.get_bone_pose_rotation(abi).slerp(_skel.get_bone_rest(abi).basis.orthonormalized().get_rotation_quaternion(), ww * (0.68 if _is_sprinting else 0.80)))
+				PoseComposer.aim_arm(_skel, la, lfa, lh,
+					Vector3(l_ux, -0.93, l_uz).normalized(),
+					Vector3(l_fx, l_fy, l_fz).normalized(),
+					ww * (0.82 if _is_sprinting else 0.90), -5.0, -2.0)
 				if lh >= 0:
 					var lhrq := _skel.get_bone_rest(lh).basis.orthonormalized().get_rotation_quaternion()
-					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq, ww * (0.80 if _is_sprinting else 0.92)))
+					_skel.set_bone_pose_rotation(lh, _skel.get_bone_pose_rotation(lh).slerp(lhrq, ww * (0.72 if _is_sprinting else 0.78)))
+					PoseComposer.rotate_bone_model(_skel, lh, Vector3(-whip * 20.0 + fwd_bend * 8.0, -6.0 - fwd_bend * 5.0, -4.0 + sl * 5.0), ww * 0.72)
 				if _is_retreating and not _is_sprinting:
 					# Locked-on retreat keeps blade point forward guarding center gate ("虚步提锋警戒")
-					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.26, -0.86, 0.42 + sw_r * 0.4).normalized(), Vector3(-0.14, -0.45, 0.88 + sw_r * 0.45).normalized(), carry_w, 8.0, 2.0)
-					_aim_hand_blade(rh, _grip_y_r, Vector3(0.16, 0.10 + sw_r * 0.12, 0.98).normalized(), carry_w)
+					PoseComposer.aim_arm(_skel, ra, rfa, rh, Vector3(-0.26, -0.85, 0.42 + sw_r * 0.35).normalized(), Vector3(-0.14, -0.43 + sl * 0.05, 0.89 + sw_r_lag * 0.35).normalized(), carry_w, 8.0, 2.0)
+					_aim_hand_blade(rh, _grip_y_r, Vector3(0.14, 0.10 + sw_r_lag * 0.10 + whip * 0.08, 0.98).normalized(), carry_w)
 				else:
-					var rear_z := (-0.22 if _is_sprinting else -0.14) + sw_r
-					var fore_z := (-0.36 if _is_sprinting else -0.25) + sw_r * 1.10
+					var rear_z := (-0.24 if _is_sprinting else lerpf(-0.14, -0.22, g)) + sw_r
+					var fore_z := rear_z - (0.18 if _is_sprinting else lerpf(0.11, 0.16, g)) + sw_r_lag * 0.55
 					PoseComposer.aim_arm(_skel, ra, rfa, rh,
-						Vector3(-0.26, -0.95, rear_z).normalized(),
-						Vector3(-0.33, -0.90, fore_z).normalized(),
-						carry_w * 0.96, 6.0, 4.0)
-					var trail_d := Vector3(-0.24, -0.40 + sw_r * 0.16, -0.88 + sw_r * 0.25).normalized() if wstyle == "staff" else Vector3(-0.26, -0.60 + sw_r * 0.18, -0.76 + sw_r * 0.30).normalized()
-					_aim_hand_blade(rh, _grip_y_r, trail_d, carry_w * 0.92)
+						Vector3(-0.29, -0.93, rear_z).normalized(),
+						Vector3(-0.36, -0.86, fore_z).normalized(),
+						carry_w * 0.93, 6.0, 4.0)
+					var trail_d := Vector3(-0.26, -0.40 + sw_r_lag * 0.15 + whip * 0.12, -0.88 + sw_r_lag * 0.22).normalized() if wstyle == "staff" else Vector3(-0.30 + sl * 0.04, -0.56 + sw_r_lag * 0.16 + whip * 0.14, -0.77 + sw_r_lag * 0.24).normalized()
+					_aim_hand_blade(rh, _grip_y_r, trail_d, carry_w * 0.89)
 				_l_hand_mode = "fist" if (wstyle == "jiedao" or _is_sprinting) else "relaxed"
 				_l_hand_w = maxf(_l_hand_w, ww * 0.84)
 
@@ -1872,7 +1901,7 @@ func request_light_attack(boss_pos: Vector3, boss_stunned: bool, boss_radius: fl
 		action = "counter"
 		action_timer = 0.0
 		var w_c := _active_weapon
-		action_dur = (w_c.counter_dur if w_c != null else 0.28) * (1.38 if _is_silverblade else 1.0)
+		action_dur = (w_c.counter_dur if w_c != null else 0.28) * (1.70 if _is_silverblade else 1.0)
 		var c_spd := _full_arc_speed("counter", action_dur, w_c.counter_speed if w_c != null else 0.41)
 		_pace_sm = c_spd
 		hit_fired = false
@@ -1973,7 +2002,7 @@ func _start_vault_plunge(boss_pos: Vector3) -> void:
 	_pending_focus_spent = _consume_focus_pips() if focus_pips() >= 1 else 0
 	action = "slam"
 	action_timer = 0.0
-	action_dur = 0.48 if _is_silverblade else 0.34
+	action_dur = 0.58 if _is_silverblade else 0.34
 	var p_spd := _full_arc_speed("slam", action_dur, 0.42)
 	_pace_sm = p_spd
 	hit_fired = false
@@ -2292,13 +2321,13 @@ static func _gauss(u: float, center: float, width: float) -> float:
 func _hero_pace_mult(act: String, u: float) -> float:
 	# Cinematic wuxia C-infinity Gaussian tempo envelope (unit-area ~1.0): taut coil -> explosive whip-crack cut -> anchored zanshin finish
 	if act in ["combo_1", "combo_2"]:
-		return clampf(0.82 - 0.14 * _gauss(u, 0.12, 0.12) + 0.62 * _gauss(u, 0.41, 0.13) - 0.16 * _gauss(u, 0.85, 0.16), 0.56, 1.48)
+		return clampf(0.88 - 0.16 * _gauss(u, 0.12, 0.13) + 0.44 * _gauss(u, 0.42, 0.14) - 0.18 * _gauss(u, 0.85, 0.16), 0.66, 1.32)
 	if act == "counter":
-		return clampf(0.88 + 0.68 * _gauss(u, 0.35, 0.13) - 0.22 * _gauss(u, 0.83, 0.16), 0.58, 1.60)
+		return clampf(0.92 + 0.46 * _gauss(u, 0.36, 0.14) - 0.20 * _gauss(u, 0.84, 0.16), 0.68, 1.38)
 	if act == "combo_3":
-		return clampf(0.86 - 0.12 * _gauss(u, 0.11, 0.12) + 0.54 * _gauss(u, 0.49, 0.16) - 0.18 * _gauss(u, 0.87, 0.15), 0.58, 1.44)
+		return clampf(0.90 - 0.14 * _gauss(u, 0.11, 0.13) + 0.38 * _gauss(u, 0.50, 0.16) - 0.18 * _gauss(u, 0.87, 0.15), 0.68, 1.28)
 	if act == "slam":
-		return clampf(0.76 - 0.18 * _gauss(u, 0.22, 0.15) + 0.82 * _gauss(u, 0.58, 0.14) - 0.24 * _gauss(u, 0.89, 0.13), 0.50, 1.62)
+		return clampf(0.84 - 0.18 * _gauss(u, 0.22, 0.15) + 0.56 * _gauss(u, 0.58, 0.15) - 0.22 * _gauss(u, 0.89, 0.14), 0.62, 1.40)
 	if act == "flourish":
 		return clampf(0.99 + 0.14 * _gauss(u, 0.46, 0.24), 0.95, 1.14)
 	return 1.0
@@ -2574,7 +2603,7 @@ func _start_execution(boss_pos: Vector3, boss_radius: float) -> void:
 	invuln_timer = 0.95
 	action = "counter"
 	action_timer = 0.0
-	action_dur = 0.39 if _is_silverblade else 0.30
+	action_dur = 0.50 if _is_silverblade else 0.30
 	var cc_spd := _full_arc_speed("counter", action_dur, 0.38)
 	_pace_sm = cc_spd
 	hit_fired = true
@@ -2600,7 +2629,7 @@ func _run_combo(boss_pos: Vector3) -> void:
 	action = "combo_%d" % combo_step
 	action_timer = 0.0
 	var raw_cdur: float = w.get_combo_dur(combo_step) if w != null else (0.50 if combo_step == 3 else 0.30)
-	var dur_scale := (1.24 if combo_step == 3 else 1.44) if _is_silverblade else 1.0
+	var dur_scale := (1.48 if combo_step == 3 else 1.88) if _is_silverblade else 1.0
 	action_dur = raw_cdur * dur_scale
 	hit_fired = false
 	_slash_fx_fired = false
@@ -2643,7 +2672,7 @@ func release_heavy(boss_pos: Vector3) -> void:
 	action = "slam"
 	action_timer = 0.0
 	var focus_rate := 1.0 + float(_pending_focus_spent) * 0.05
-	action_dur = ((w.heavy_dur if w != null else 0.36) * (1.46 if _is_silverblade else 1.0)) / focus_rate
+	action_dur = ((w.heavy_dur if w != null else 0.36) * (1.92 if _is_silverblade else 1.0)) / focus_rate
 	hit_fired = false
 	_slash_fx_fired = false
 	_sfx.play("swing_heavy", 1.1 if _pending_focus_spent >= 1 else 0.4, 0.04, 1.0 + float(_pending_focus_spent) * 0.06)
@@ -3270,7 +3299,7 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 		_loco_switch_cd = maxf(0.0, _loco_switch_cd - dt)
 		if walking and _is_silverblade:
 			var want_clip := "run_fast"
-			var loco_rate := clampf(hspd / 4.2, 0.68, 1.58)
+			var loco_rate := clampf(hspd / 4.45, 0.68, 1.48)
 			if sprint:
 				want_clip = "run_urgent" if (stamina < 22.0 and _clip_map.has("run_urgent")) else "sprint_lean"
 				loco_rate = clampf(hspd / 5.8, 0.94, 1.44)
@@ -3282,7 +3311,7 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 				loco_rate = clampf(hspd / 2.20, 0.80, 1.24)
 			elif gentle_walk:
 				want_clip = "walk_fwd"
-				loco_rate = clampf(hspd / 2.35, 0.68, 1.32)
+				loco_rate = clampf(hspd / 2.48, 0.66, 1.24)
 			if _loco_clip_cur == "" or want_clip == _loco_clip_cur or _loco_switch_cd <= 0.0:
 				if want_clip != _loco_clip_cur:
 					_loco_clip_cur = want_clip
@@ -3300,8 +3329,9 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 			var move_yaw := atan2(lock_fwd.x, lock_fwd.z) if retreating else atan2(move_vec.x, move_vec.z)
 			var yaw_err := angle_difference(yaw, move_yaw)
 			yaw = lerp_angle(yaw, move_yaw, ys)
-			_lean_pitch = lerpf(_lean_pitch, 0.016 if (sprint and _is_silverblade) else (0.065 if sprint else -0.012), 1.0 - exp(-9.0 * dt))
-			_lean_roll = lerpf(_lean_roll, clampf(-yaw_err * 0.14, -0.10, 0.10), 1.0 - exp(-9.0 * dt))
+			var want_pitch := 0.068 if sprint else (-0.008 if retreating else (0.018 if gentle_walk else 0.040))
+			_lean_pitch = lerpf(_lean_pitch, want_pitch if _is_silverblade else (0.065 if sprint else -0.012), 1.0 - exp(-9.0 * dt))
+			_lean_roll = lerpf(_lean_roll, clampf(-yaw_err * 0.20, -0.14, 0.14), 1.0 - exp(-9.0 * dt))
 		else:
 			if lock_target != Vector3.INF:
 				yaw = lerp_angle(yaw, atan2(lock_target.x - global_position.x, lock_target.z - global_position.z), ys * 0.85)
