@@ -1214,30 +1214,33 @@ func _spawn_swing_slash_vfx(kind: String) -> void:
 		sc = 1.08
 	match action:
 		"combo_1":
-			pitch = 8.0; roll = -26.0; dsign = -1.0; origin.y = 1.18
+			pitch = 4.0; roll = -14.0; dsign = 1.0; origin.y = 1.20
 		"combo_2":
-			pitch = -4.0; roll = 16.0; dsign = 1.0; origin.y = 1.28
+			pitch = -6.0; roll = 16.0; dsign = -1.0; sc *= 1.18; origin.y = 1.24
 		"combo_3":
-			pitch = 2.0; roll = -8.0; dsign = -1.0; sc *= 1.12; inten += 0.10; dur = 0.21; origin.y = 1.24
+			pitch = 2.0; roll = -10.0; dsign = 1.0; sc *= 1.24; inten += 0.14; dur = 0.24; origin.y = 1.26
 		"counter":
-			pitch = 6.0; roll = -32.0; dsign = 1.0; origin.y = 1.26
+			pitch = 16.0; roll = 48.0; dsign = -1.0; sc *= 1.12; origin.y = 1.28
 		"slam":
-			pitch = 14.0; roll = -78.0; dsign = 1.0; sc *= 1.14; dur = 0.20; origin.y = 1.34
+			pitch = 14.0; roll = -72.0; dsign = 1.0; sc *= 1.22; dur = 0.22; origin.y = 1.38
 		"flourish":
 			pitch = 6.0; roll = 28.0; dsign = -1.0; sc *= 1.14; dur = 0.21; origin.y = 1.26
 	_vfx.spawn_hero_slash_arc(origin, yaw, pitch, roll, dsign, sc, dur, edge, body, inten)
 	_vfx.spawn_sparks(origin + fwd * (1.55 * sc), fwd.rotated(Vector3.UP, dsign * 0.65) + Vector3.UP * 0.18, Color(edge.r * 1.1, edge.g * 1.1, edge.b * 1.1, 1.0), 0.20)
 
 static func _clip_active_start(key: String) -> float:
-	# Exact 5%-bin velocity-verified active starts inside hero_mocap_lib.res (skips all <8 deg/bin stationary lead-ins)
-	match key:
-		"combo_1": return 0.092
-		"combo_2": return 0.088
-		"combo_3": return 0.005
-		"slam": return 0.226
-		"counter": return 0.030
-		"sword_judgment": return 0.060
+	# The 5 retargeted KungfuAthleteBot GVHMR wushu attacks start tightly on their anticipation coil (0.0s).
+	if key == "sword_judgment":
+		return 0.060
 	return 0.0
+
+func _full_arc_speed(key: String, dur: float, fallback: float) -> float:
+	# Span the full 0..anim.length GVHMR martial-arts arc (coil -> whip cut -> zanshin settle) cleanly inside action_dur.
+	if _is_silverblade and _anim != null and _clip_map.has(key) and key in ["combo_1", "combo_2", "combo_3", "counter", "slam"]:
+		var a := _anim.get_animation(String(_clip_map[key]))
+		if a != null and a.length > 0.05:
+			return clampf(a.length / maxf(0.18, dur), 0.72, 2.45)
+	return fallback
 
 func _finish_attack_to_loco(move_vec: Vector3) -> void:
 	# Immediately kick off the locomotion/idle crossfade on the exact exit frame to prevent a 1-frame clamped tail freeze
@@ -1869,8 +1872,8 @@ func request_light_attack(boss_pos: Vector3, boss_stunned: bool, boss_radius: fl
 		action = "counter"
 		action_timer = 0.0
 		var w_c := _active_weapon
-		action_dur = w_c.counter_dur if w_c != null else 0.28
-		var c_spd := w_c.counter_speed if w_c != null else 0.41
+		action_dur = (w_c.counter_dur if w_c != null else 0.28) * (1.38 if _is_silverblade else 1.0)
+		var c_spd := _full_arc_speed("counter", action_dur, w_c.counter_speed if w_c != null else 0.41)
 		_pace_sm = c_spd
 		hit_fired = false
 		_slash_fx_fired = false
@@ -1970,15 +1973,16 @@ func _start_vault_plunge(boss_pos: Vector3) -> void:
 	_pending_focus_spent = _consume_focus_pips() if focus_pips() >= 1 else 0
 	action = "slam"
 	action_timer = 0.0
-	action_dur = 0.34
-	_pace_sm = 0.42
+	action_dur = 0.48 if _is_silverblade else 0.34
+	var p_spd := _full_arc_speed("slam", action_dur, 0.42)
+	_pace_sm = p_spd
 	hit_fired = false
 	_slash_fx_fired = false
 	buffered_atk = 0.0
 	buffered_heavy = 0.0
 	vel = vel * 0.35 + Vector3(sin(yaw), 0.0, cos(yaw)) * _smart_lunge(boss_pos, 10.6)
 	_sfx.play("swing_heavy", 1.4, 0.04, 1.14)
-	_play_clip("slam", 0.085, true, 0.42, _clip_active_start("slam"))
+	_play_clip("slam", 0.085, true, p_spd, _clip_active_start("slam"))
 
 func set_decapitated(val: bool) -> void:
 	_decapitated = val
@@ -2286,13 +2290,15 @@ static func _gauss(u: float, center: float, width: float) -> float:
 	return exp(-d * d)
 
 func _hero_pace_mult(act: String, u: float) -> float:
-	# Gentle tempo contour respecting the baked 60 Hz arcs so empty air swings stay silk-smooth without stop-go warping
+	# Cinematic wuxia C-infinity Gaussian tempo envelope (unit-area ~1.0): taut coil -> explosive whip-crack cut -> anchored zanshin finish
 	if act in ["combo_1", "combo_2"]:
-		return clampf(0.99 + 0.11 * _gauss(u, 0.36, 0.24), 0.96, 1.12)
+		return clampf(0.82 - 0.14 * _gauss(u, 0.12, 0.12) + 0.62 * _gauss(u, 0.41, 0.13) - 0.16 * _gauss(u, 0.85, 0.16), 0.56, 1.48)
 	if act == "counter":
-		return clampf(1.00 + 0.16 * _gauss(u, 0.32, 0.22), 0.96, 1.18)
-	if act in ["combo_3", "slam"]:
-		return clampf(0.98 + 0.16 * _gauss(u, 0.44, 0.24), 0.94, 1.16)
+		return clampf(0.88 + 0.68 * _gauss(u, 0.35, 0.13) - 0.22 * _gauss(u, 0.83, 0.16), 0.58, 1.60)
+	if act == "combo_3":
+		return clampf(0.86 - 0.12 * _gauss(u, 0.11, 0.12) + 0.54 * _gauss(u, 0.49, 0.16) - 0.18 * _gauss(u, 0.87, 0.15), 0.58, 1.44)
+	if act == "slam":
+		return clampf(0.76 - 0.18 * _gauss(u, 0.22, 0.15) + 0.82 * _gauss(u, 0.58, 0.14) - 0.24 * _gauss(u, 0.89, 0.13), 0.50, 1.62)
 	if act == "flourish":
 		return clampf(0.99 + 0.14 * _gauss(u, 0.46, 0.24), 0.95, 1.14)
 	return 1.0
@@ -2568,10 +2574,11 @@ func _start_execution(boss_pos: Vector3, boss_radius: float) -> void:
 	invuln_timer = 0.95
 	action = "counter"
 	action_timer = 0.0
-	action_dur = 0.30
-	_pace_sm = 0.38
+	action_dur = 0.39 if _is_silverblade else 0.30
+	var cc_spd := _full_arc_speed("counter", action_dur, 0.38)
+	_pace_sm = cc_spd
 	hit_fired = true
-	_play_clip("counter", 0.06, true, 0.38, _clip_active_start("counter"))
+	_play_clip("counter", 0.06, true, cc_spd, _clip_active_start("counter"))
 
 func _run_combo(boss_pos: Vector3) -> void:
 	var chaining := is_attacking()
@@ -2592,8 +2599,9 @@ func _run_combo(boss_pos: Vector3) -> void:
 	_pending_focus_spent = 0
 	action = "combo_%d" % combo_step
 	action_timer = 0.0
-	# Span strictly the active non-zero-velocity arc of each 60 Hz clip (skips baked 0-10% and 60-100% static shelves; lets combo_3 finish 360 deg)
-	action_dur = w.get_combo_dur(combo_step) if w != null else (0.50 if combo_step == 3 else 0.30)
+	var raw_cdur: float = w.get_combo_dur(combo_step) if w != null else (0.50 if combo_step == 3 else 0.30)
+	var dur_scale := (1.24 if combo_step == 3 else 1.44) if _is_silverblade else 1.0
+	action_dur = raw_cdur * dur_scale
 	hit_fired = false
 	_slash_fx_fired = false
 	combo_window = action_dur + 0.62
@@ -2605,9 +2613,10 @@ func _run_combo(boss_pos: Vector3) -> void:
 	var tgt_vel := Vector3(sin(yaw), 0.0, cos(yaw)) * _smart_lunge(boss_pos, dash)
 	vel = vel.lerp(tgt_vel, 0.56 if chaining else 0.78)
 	_sfx.play(String(w.swing_sfx_key) if w != null else "swing_blade", -1.0, 0.08)
-	var base_spd: float = w.get_combo_speed(combo_step) if w != null else (1.19 if combo_step == 3 else (0.53 if combo_step == 2 else 0.52))
+	var fb_spd: float = w.get_combo_speed(combo_step) if w != null else (1.19 if combo_step == 3 else (0.53 if combo_step == 2 else 0.52))
+	var base_spd := _full_arc_speed(action, action_dur, fb_spd)
 	_pace_sm = base_spd
-	_play_clip(action, 0.10 if chaining else 0.095, true, base_spd, _clip_active_start(action))
+	_play_clip(action, 0.11 if chaining else 0.095, true, base_spd, _clip_active_start(action))
 
 func begin_charge(boss_pos: Vector3) -> void:
 	if action == "dodge" or is_attacking() or action == "drink":
@@ -2634,11 +2643,11 @@ func release_heavy(boss_pos: Vector3) -> void:
 	action = "slam"
 	action_timer = 0.0
 	var focus_rate := 1.0 + float(_pending_focus_spent) * 0.05
-	action_dur = (w.heavy_dur if w != null else 0.36) / focus_rate
+	action_dur = ((w.heavy_dur if w != null else 0.36) * (1.46 if _is_silverblade else 1.0)) / focus_rate
 	hit_fired = false
 	_slash_fx_fired = false
 	_sfx.play("swing_heavy", 1.1 if _pending_focus_spent >= 1 else 0.4, 0.04, 1.0 + float(_pending_focus_spent) * 0.06)
-	var h_spd := (w.heavy_speed if w != null else 0.40) * focus_rate
+	var h_spd := _full_arc_speed("slam", action_dur, (w.heavy_speed if w != null else 0.40) * focus_rate)
 	_pace_sm = h_spd
 	_play_clip("slam", 0.09, true, h_spd, _clip_active_start("slam"))
 
@@ -3161,7 +3170,7 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 	elif action == "counter":
 		action_timer += dt
 		vel *= exp(-5.4 * dt)
-		if not hit_fired and action_timer >= action_dur * 0.28:
+		if not hit_fired and action_timer >= action_dur * (0.36 if _is_silverblade else 0.28):
 			hit_fired = true
 			_emit_strike("counter")
 		if action_timer >= action_dur * 0.36 and buffered_block > 0.0:
@@ -3182,7 +3191,7 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 	elif action == "slam":
 		action_timer += dt
 		vel *= exp(-5.2 * dt)
-		if not hit_fired and action_timer >= action_dur * 0.30:
+		if not hit_fired and action_timer >= action_dur * (0.58 if _is_silverblade else 0.30):
 			hit_fired = true
 			_emit_strike("heavy")
 		if action_timer >= action_dur * 0.40 and buffered_block > 0.0:
@@ -3338,7 +3347,8 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 
 	# Toggle restrained moon-silver blade trail + smooth C-infinity Gaussian swing velocity
 	var prog := clampf(action_timer / maxf(0.01, action_dur), 0.0, 1.0)
-	if is_attacking() and not (action in ["judgment", "skill"]) and not _slash_fx_fired and prog >= 0.30:
+	var fx_at := (0.50 if action == "slam" else 0.37) if _is_silverblade else 0.30
+	if is_attacking() and not (action in ["judgment", "skill"]) and not _slash_fx_fired and prog >= fx_at:
 		_slash_fx_fired = true
 		var sk := "counter" if action == "counter" else ("heavy" if action in ["slam", "flourish"] else "light")
 		_spawn_swing_slash_vfx(sk)
@@ -3356,8 +3366,8 @@ func tick(dt: float, move_vec: Vector3, sprinting_in: bool, lock_target: Vector3
 				clip_base = 1.12
 		else:
 			clip_base = 1.19 if action == "combo_3" else (0.40 if action == "slam" else (0.41 if action == "counter" else (0.53 if action == "combo_2" else 0.52)))
-		# Keep clip speed steady across the pruned active arc (no mid-swing artificial speed wobble)
-		_pace_sm = lerpf(_pace_sm, clip_base, 1.0 - exp(-14.0 * dt))
+		var tgt_spd := _full_arc_speed(action, action_dur, clip_base) * _hero_pace_mult(action, prog)
+		_pace_sm = lerpf(_pace_sm, tgt_spd, 1.0 - exp(-22.0 * dt))
 		_anim.speed_scale = _pace_sm
 	elif not anim_frozen and action == "skill" and _anim and _anim.is_playing() and skills != null and skills.active_skill != null:
 		var ask_spd := skills.active_skill.clip_speed
