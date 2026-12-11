@@ -4,7 +4,7 @@
 
 > 本仓库仅托管**代码、场景、着色器、`.tres` 配置与 `*.import` / `*.uid` 元数据**（约 `1.5 MB`）；`assets/` 大体积模型、贴图与音频统一放在 Google Drive 压缩包中（`wumian-assets-v1.zip`），避免触发 GitHub 单文件 `100 MB` 上限或消耗 Git LFS 配额。
 
-- **素材包下载地址（Google Drive）**：`<上传 wumian-assets-v1.zip 后把分享链接贴在这里>`
+- **素材包下载地址（Google Drive，私有目录 `wumian-godot-assets`）**：https://drive.google.com/drive/folders/1aS7fDw_AqY_Byj9bajuy7Z7VuTDYa_nm
 
 ---
 
@@ -14,8 +14,8 @@
    - macOS 建议拖入 `/Applications/Godot.app`（或设置环境变量 `GODOT_BIN` 指向可执行文件）。
 2. **克隆仓库**：
    ```bash
-   git clone <你的 GitHub 仓库地址> wumian-godot
-   cd wumian-godot
+   git clone https://github.com/HaLoBAI/wumian.git
+   cd wumian
    ```
 3. **放入素材包**：从 Google Drive 下载 `wumian-assets-v1.zip`，直接解压合并到仓库根目录（确认生成 `assets/models/boss-zhang.glb`、`assets/models/hero-silverblade.glb`、`assets/audio/bgm_phase1.wav` 等文件；**不要删除**仓库原有的 `*.import` 文件）。
    - macOS / Linux：`unzip -o ~/Downloads/wumian-assets-v1.zip -d .`
